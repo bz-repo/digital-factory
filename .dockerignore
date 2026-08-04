@@ -1,0 +1,34 @@
+# Git
+.git
+.gitignore
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# Umgebungsvariablen
+*.env
+.env
+.env.*
+
+# Logs
+*.log
+
+# IDEs
+.vscode/
+.idea/
+
+# Tests
+.pytest_cache/
+.coverage
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+
+# Dokumentation
+README.md

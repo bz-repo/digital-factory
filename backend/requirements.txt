@@ -1,0 +1,5 @@
+# Ollama
+langchain-community
+
+# Weiteres
+celery
