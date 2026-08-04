@@ -1,0 +1,43 @@
+# Ollama
+# Redis
+# Celery
+
+# Beispiel:
+version: '3.8'
+
+services:
+  redis:
+    image: redis:alpine
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+
+  ollama:
+    image: ollama/ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
+  # WORKER 1: Nur für OCR Tasks (z. B. max 4 Tasks parallel für CPU Core Nutzung)
+  worker_ocr:
+    build: .
+    command: celery -A tasks.celery_app worker -Q ocr_queue --concurrency=4 --loglevel=info
+    environment:
+      - REDIS_HOST=redis
+    depends_on:
+      - redis
+
+  # WORKER 2: Nur für Ollama Tasks (STRIKT 1 Task parallel, schützt VRAM/RAM)
+  worker_ollama:
+    build: .
+    command: celery -A tasks.celery_app worker -Q ollama_queue --concurrency=1 --loglevel=info
+    environment:
+      - REDIS_HOST=redis
+      - OLLAMA_HOST=http://ollama:11434
+    depends_on:
+      - redis
+      - ollama
+
+volumes:
+  ollama_data:
