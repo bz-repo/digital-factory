@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}Dashboard | Data Setting & KI-Chat{% endblock %}</title>
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="{{ url_for('index') }}">Dashboard</a>
+            <ul>
+                <li><a href="{{ url_for('beispiel') }}" class="{% if active_page == 'beispiel' %}nav-active{% endif %}">Beispiel</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main>
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <footer>
+        <p>&copy; 2026 Digital Factory | Bernhard Zoernig</p>
+    </footer>
+</body>
+</html>
