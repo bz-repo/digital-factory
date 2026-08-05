@@ -1,5 +1,10 @@
 # Ollama
 langchain-community
 
-# Weiteres
+# Task-Queue
 celery
+
+# Frontend-UI
+fastapi
+jinja2
+uvicorn
