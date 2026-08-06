@@ -1,22 +1,23 @@
 # Digital Factory
-Building an open source tool for ERP and digital data processing.
+Building an open source tool for predictive maintenance.
 
 ## ROI
-- Manage all files and documents in one application and ask a chatbot for informations
-- Predictive maintenance to get alerts about unusual sensor data
+Live analysis of machine data to detect early machine failures.
+- Reduce machine failure costs
+- Better planning of maintenance periods
 
-## Functions
-1. Own file database combined with llm research
-2. MQTT / OPC UA interface for machine data processing
-3. Web UI for summaries and file upload
+## Function
+1. Setup your OPC UA or MQTT broker adress.
+2. Choose between pre-trained model or live training.
+3. Monitor your live data.
 
-### For predictive maintenance:
-- SPS data (from Codesys in this example) is send via OPC UA or MQTT
-- backend processing with specific models
+## Options
 
-Implementation:
-- for standard processing with live data unsupervised learning is used like autoencoder
-- in the future there will be a function to use ml models like XGBoost, LightGBM or Random Forest for supervised learning with historical data
+- First (main) option: Live data analysis and error identification.
+- Second option: Analyse your data in a seperate environment.
 
 ## Deployment
 One file deployment via Docker on your private hardware or on a VPS.
+
+## Extra
+Pre-setup of asynchronous task management for future functions. LLM interface implementation.

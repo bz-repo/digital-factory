@@ -2,14 +2,15 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <title>{% block title %}Dashboard | Data Setting & KI-Chat{% endblock %}</title>
+    <title>{% block title %}Dashboard | Live-Overview und Datenanalyse{% endblock %}</title>
 </head>
 <body>
     <header>
         <nav>
             <a href="{{ url_for('index') }}">Dashboard</a>
             <ul>
-                <li><a href="{{ url_for('beispiel') }}" class="{% if active_page == 'beispiel' %}nav-active{% endif %}">Beispiel</a></li>
+                <li><a href="{{ url_for('data_setup') }}" class="{% if active_page == 'data_setup' %}nav-active{% endif %}">Live-Verbindung einrichten</a></li>               
+                <li><a href="{{ url_for('ml_data') }}" class="{% if active_page == 'ml_data' %}nav-active{% endif %}">Datenanalyse</a></li>
             </ul>
         </nav>
     </header>
