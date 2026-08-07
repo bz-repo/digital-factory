@@ -1,3 +1,6 @@
+{% extends 'base.html' %}
+
 {% block content %}
-<h1>Übersicht über die Sensordaten</h1>
+<h1>Übersicht über die Live-Daten Ihrer Maschinen</h1>
+<p>Fügen Sie hier eine neue SPS-Verbindung hinzu: → <a href="{{ url_for('data_setup') }}">Neue SPS hinzufügen</a></p>
 {% endblock %}
