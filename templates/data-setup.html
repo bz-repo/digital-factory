@@ -1,4 +1,20 @@
+{% extends 'base.html' %}
+
 {% block title %}Verbindung einrichten | OPC UA oder MQTT Adresse{% endblock %}
 
 {% block content %}
+<h1>Neue Verbindung einrichten</h1>
+<p>Geben Sie hier Ihre OPC UA oder MQTT Broker Adresse und einen eindeutig identifizierbaren Namen ein.</p>
+<label for="broker-url">Broker Adresse:</label>
+<input type="text" id="broker-url" name="broker-url" placeholder="opc.tcp://... oder mqtt://..." required>
+<label for="broker-name">Name der SPS oder Maschine:</label>
+<input type="text" id="broker-name" name="broker-name" placeholder="Bitte Namen eingeben ..." required>
+<button id="send-btn">Konfiguration speichern</button>
+
+<h2>Überwachte Maschinen (aktiv)</h2>
+
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', path='js/data-setup.js') }}"></script>
 {% endblock %}

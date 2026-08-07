@@ -1,6 +1,7 @@
 # Ollama
 # Redis
 # Celery
+# PostgreSQL
 
 # Beispiel:
 version: '3.8'
@@ -39,5 +40,27 @@ services:
       - redis
       - ollama
 
+  db:
+    image: postgres:16-alpine
+    container_name: postgres_db
+    restart: always
+    environment:
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: mypassword
+      POSTGRES_DB: mydatabase
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Optional: Web-GUI zur Verwaltung der Datenbank (unter http://localhost:8080 erreichbar)
+  adminer:
+    image: adminer
+    container_name: postgres_adminer
+    restart: always
+    ports:
+      - "8080:8080"
+
 volumes:
   ollama_data:
+  postgres_data:
