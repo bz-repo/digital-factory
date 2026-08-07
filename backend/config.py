@@ -1,4 +1,5 @@
-# Ollama
+# Ollama:
+
 from langchain_community.llms import Ollama
 
 llm = Ollama(
@@ -7,10 +8,12 @@ llm = Ollama(
 )
 # Aufruf: response = llm.invoke("...")
 
-# Celery für Tasks (z.B. OCR) und Ollama Requests
+# Celery für Tasks (z.B. OCR) und Ollama Requests:
+
 from celery import Celery
 
-# Celery Setup (Broker & Backend in DB 0)
+# Celery Setup (Broker & Backend in DB 0):
+
 celery_app = Celery(
     "app_tasks",
     broker="redis://localhost:6379/0",
@@ -44,14 +47,15 @@ def process_ollama(session_id: str, prompt: str):
     return response
 """
 
-# Celery für Chat-Historie
+# Celery für Chat-Historie:
+
 from langchain_community.chat_message_histories import RedisChatMessageHistory
 
 def get_chat_history(session_id: str):
     return RedisChatMessageHistory(
         session_id=session_id,
         url="redis://localhost:6379/1",
-        ttl=86400 # Chats nach 24h löschen
+        ttl=86400 # (Chats nach 24h löschen)
     )
 
 """
@@ -67,17 +71,37 @@ history.add_ai_message("Hallo! Wie kann ich dir heute helfen?")
 print(history.messages)
 """
 
-# Logging für Dologging.basicConfig(
+# Logging:
+
 import logging
 import sys
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-    datefmt='%d-%m-%Y %H:%M:%S',
-    handlers=[
+def get_logger(name: str = __name__) -> logging.Logger:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+        datefmt='%d-%m-%Y %H:%M:%S',
+        handlers=[
             logging.StreamHandler(sys.stdout)
-    ]
-)
+        ]
+    )
+    return logging.getLogger(name)
 
-logger = logging.getLogger(__name__)
+# PostgreSQL:
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+
+# Format: postgresql://USER:PASSWORD@HOST:PORT/DATABASE
+DATABASE_URL = "postgresql://myuser:mypassword@localhost:5432/mydatabase"
+
+engine = create_engine(DATABASE_URL, echo=True)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+def test_connection():
+    try:
+        with engine.connect() as connection:
+            result = connection.execute(text("SELECT 1;"))
+            logging.info("SQLAlchemy verbindung erfolgreich:", result.scalar())
+    except Exception as e:
+        logging.info(f"Fehler: {e}")

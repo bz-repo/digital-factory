@@ -8,3 +8,8 @@ celery
 fastapi
 jinja2
 uvicorn
+
+# PostgreSQL
+
+sqlalchemy
+psycopg2-binary
