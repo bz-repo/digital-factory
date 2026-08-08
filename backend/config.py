@@ -102,6 +102,6 @@ def test_connection():
     try:
         with engine.connect() as connection:
             result = connection.execute(text("SELECT 1;"))
-            logging.info("SQLAlchemy verbindung erfolgreich:", result.scalar())
+            logging.info(f"SQLAlchemy verbindung erfolgreich: {result.scalar()}")
     except Exception as e:
         logging.info(f"Fehler: {e}")
