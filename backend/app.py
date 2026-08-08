@@ -1,23 +1,25 @@
+import os
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import Body, FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from config import get_logger, test_connection
+import db_service
 
-import os
 from dotenv import load_dotenv
 
 load_dotenv()
-
 logger = get_logger(__name__)
 
 async def lifespan(app: FastAPI):
     if os.getenv("db_active") == "true":
         logger.info("Anwendung startet. Datenbankverbindung wird geprüft...")
         test_connection()
+        db_service.init_db()
     else:
         logger.info("Datenbankverbindung wird übersprungen (Debug-Modus).")
 
@@ -59,33 +61,39 @@ def ml_data(request: Request):
         context={"active_page": "ml_data"}
     )
 
-# API Endpoints:
+# Schemas:
 class BrokerPayload(BaseModel):
-    broker_url: str
+    broker_url: str = Field(..., min_length=1, description="OPC UA oder MQTT Broker URL")
+    broker_name: str = Field(..., min_length=1, description="Name der SPS oder Maschine")
 
-@app.post("/api/post/broker-url")
-def receive_broker_url(payload: BrokerPayload):
-    logger.info(f"Broker Adresse empfangen: {payload.broker_url}")
-    return {"status": "success", "url": payload.broker_url}
+# API Endpoints:
+@app.post("/api/post/broker-data")
+def receive_broker_data(payload: BrokerPayload):
+    connection_id = str(uuid.uuid4())
+    
+    logger.info(
+        f"Neue Konfiguration empfangen | ID: {connection_id} | "
+        f"Name: '{payload.broker_name}' | URL: '{payload.broker_url}'"
+    )
+
+    if os.getenv("db_active") == "true":
+        try:
+            db_service.save_broker_connection(
+                connection_id=connection_id,
+                name=payload.broker_name,
+                broker_url=payload.broker_url
+            )
+        except Exception as e:
+            raise HTTPException(status_code=500, detail="Fehler beim Speichern in der Datenbank.")
+
+    return {
+        "status": "success",
+        "id": connection_id,
+        "name": payload.broker_name,
+        "url": payload.broker_url,
+        "message": "Konfiguration erfolgreich gespeichert."
+    }
 
 # uvicorn app:app --host 10.0.0.2 --port 8000 --reload
 # pkill -f uvicorn
 # Prüfen: pgrep -f uvicorn ODER ps aux | grep uvicorn
-
-"""
-Für die Broker Adressen und Sensordaten Verarbeitung:
-
-1. API-KONFIGURATION: Dynamisches Abrufen der Broker-IPs, Topics & Node-IDs
--> Bibliotheken: requests (synchron) oder httpx (asynchron)
-2. PROTOKOLL-VERBINDUNG: Auslesen der Live-Sensordaten vom Broker/Server
--> MQTT: paho-mqtt
--> OPC UA: asyncua
-3. DATENBEREINIGUNG & SCHEMAPRÜFUNG: Ungültige Werte, Ausreißer & JSON-Fehler filtern
--> Schema-Validierung: pydantic
--> Rausch- & Signalfilterung: numpy oder pandas
-4. SPEICHERUNG: Nur relevante/gefilterte Kernwerte in die Datenbank schreiben
--> Time-Series (z. B. InfluxDB): influxdb-client
--> SQL / TimescaleDB: psycopg2-binary oder sqlalchemy
-5. ASYNCHRONE ABLAUFSTEUERUNG: Hauptschleife für dauerhaften Datenempfang
--> Bibliotheken: asyncio (Python-Standard) oder apscheduler (für zeitgesteuerte API-Re-Syncs)
-"""

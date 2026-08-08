@@ -61,6 +61,12 @@ services:
     ports:
       - "8080:8080"
 
+# Für app.py dann:
+  web:
+    build: .
+    # Nutzt z.B. 4 Worker-Prozesse auf einem 4-Core-Server
+    command: uvicorn app:app --host 0.0.0.0 --port 8000 --workers 4
+
 volumes:
   ollama_data:
   postgres_data:
