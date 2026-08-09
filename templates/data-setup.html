@@ -29,6 +29,29 @@
 
 <div id="message-box"></div>
 
+<div id="opcua-selection-container" style="display: none; margin-top: 25px; padding: 20px; border: 1px solid #17a2b8; border-radius: 6px; background-color: #f8f9fa;">
+    <h3>OPC UA Sensorvariablen auswählen</h3>
+    <p>Aktuelle Verbindung: <strong id="opcua-connection-info">-</strong></p>
+    
+    <button id="load-opcua-nodes-btn" type="button" style="margin-bottom: 15px; padding: 8px 16px; background-color: #17a2b8; color: white; border: none; border-radius: 4px; cursor: pointer;">
+        🔍 OPC UA Server durchsuchen & Variablen laden
+    </button>
+    
+    <div id="opcua-nodes-loading" style="display: none; color: #6c757d; margin-bottom: 10px;">
+        ⏳ Verbinde mit OPC UA Server und lese Variablenstruktur aus. Bitte warten...
+    </div>
+
+    <div id="opcua-nodes-tree" style="max-height: 400px; overflow-y: auto; background: #ffffff; padding: 15px; border: 1px solid #ced4da; border-radius: 4px;">
+        <em style="color: #6c757d;">Klicken Sie oben auf "Variablen laden", um die verfügbaren Knoten auszulesen.</em>
+    </div>
+
+    <button id="save-opcua-selection-btn" type="button" style="margin-top: 15px; padding: 8px 16px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer;" disabled>
+        Ausgewählte Variablen speichern
+    </button>
+    
+    <div id="opcua-selection-message" style="margin-top: 10px; font-weight: bold;"></div>
+</div>
+
 <h2>Überwachte Maschinen (aktiv)</h2>
 
 {% endblock %}

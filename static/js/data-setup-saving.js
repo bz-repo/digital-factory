@@ -83,6 +83,15 @@ document.addEventListener('DOMContentLoaded', () => {
       mqttTopicInput.value = '';
       mqttUsernameInput.value = '';
       mqttPasswordInput.value = '';
+
+      window.dispatchEvent(new CustomEvent('brokerSaved', { 
+        detail: { 
+          connectionId: data.id, 
+          name: data.name, 
+          protocol: data.protocol 
+        } 
+      }));
+
       mqttFields.style.display = 'none';
 
     } catch (error) {
