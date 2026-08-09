@@ -5,11 +5,27 @@
 {% block content %}
 <h1>Neue Verbindung einrichten</h1>
 <p>Geben Sie hier Ihre OPC UA oder MQTT Broker Adresse und einen eindeutig identifizierbaren Namen ein.</p>
+
 <label for="broker-url">Broker Adresse:</label>
 <input type="text" id="broker-url" name="broker-url" placeholder="opc.tcp://... oder mqtt://..." required>
+
 <label for="broker-name">Name der SPS oder Maschine:</label>
 <input type="text" id="broker-name" name="broker-name" placeholder="Bitte Namen eingeben ..." required>
-<button id="send-btn">Konfiguration speichern</button>
+
+<div id="mqtt-extra-fields" style="display: none; margin-top: 15px; padding: 10px; border-left: 3px solid #007bff; background-color: #f8f9fa;">
+    <h3>MQTT Einstellungen</h3>
+    
+    <label for="mqtt-topic">Topic:</label>
+    <input type="text" id="mqtt-topic" name="mqtt-topic" placeholder="z. B. v1/devices/me/telemetry">
+    
+    <label for="mqtt-username">Benutzername (optional):</label>
+    <input type="text" id="mqtt-username" name="mqtt-username" placeholder="Benutzername">
+    
+    <label for="mqtt-password">Passwort (optional):</label>
+    <input type="password" id="mqtt-password" name="mqtt-password" placeholder="Passwort">
+</div>
+
+<button id="send-btn" style="margin-top: 15px;">Konfiguration speichern</button>
 
 <div id="message-box"></div>
 
@@ -18,5 +34,7 @@
 {% endblock %}
 
 {% block scripts %}
-    <script src="{{ url_for('static', path='js/data-setup.js') }}"></script>
+    <!-- {{ super() }} -->
+    <script src="{{ url_for('static', path='js/data-setup-saving.js') }}"></script>
+    <script src="{{ url_for('static', path='js/data-setup-select.js') }}"></script>
 {% endblock %}
