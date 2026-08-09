@@ -6,6 +6,8 @@ document.getElementById('send-btn').addEventListener('click', async () => {
   const urlValue = urlInput.value.trim();
   const nameValue = nameInput.value.trim();
 
+  messageBox.textContent = '';
+
   if (!urlValue || !nameValue) {
     alert('Bitte geben Sie sowohl einen Namen als auch eine Broker-Adresse ein!');
     return;
@@ -30,14 +32,14 @@ document.getElementById('send-btn').addEventListener('click', async () => {
       throw new Error(data.detail || `Server-Fehler: ${response.status}`);
     }
 
-    alert(`Verbindung "${data.name}" (ID: ${data.id}) erfolgreich gespeichert!`);
+    messageBox.textContent = `${data.message} (ID: ${data.id})`;
 
     urlInput.value = '';
     nameInput.value = '';
 
   } catch (error) {
     console.error('Fehler beim Speichern der Verbindung:', error);
-    alert(`Fehler beim Speichern: ${error.message}`);
+    messageBox.textContent = `Fehler beim Speichern: ${error.message}`;
   } finally {
     btn.disabled = false;
     btn.textContent = 'Konfiguration speichern';

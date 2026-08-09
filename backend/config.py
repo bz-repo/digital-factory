@@ -1,5 +1,4 @@
 # Ollama:
-
 from langchain_community.llms import Ollama
 
 llm = Ollama(
@@ -8,12 +7,12 @@ llm = Ollama(
 )
 # Aufruf: response = llm.invoke("...")
 
-# Celery für Tasks (z.B. OCR) und Ollama Requests:
+# ----------------------------------------------------------
 
+# Celery für Tasks (z.B. OCR) und Ollama Requests:
 from celery import Celery
 
 # Celery Setup (Broker & Backend in DB 0):
-
 celery_app = Celery(
     "app_tasks",
     broker="redis://localhost:6379/0",
@@ -48,7 +47,6 @@ def process_ollama(session_id: str, prompt: str):
 """
 
 # Celery für Chat-Historie:
-
 from langchain_community.chat_message_histories import RedisChatMessageHistory
 
 def get_chat_history(session_id: str):
@@ -71,8 +69,9 @@ history.add_ai_message("Hallo! Wie kann ich dir heute helfen?")
 print(history.messages)
 """
 
-# Logging:
+# ----------------------------------------------------------
 
+# Logging:
 import logging
 import sys
 
@@ -87,8 +86,9 @@ def get_logger(name: str = __name__) -> logging.Logger:
     )
     return logging.getLogger(name)
 
-# PostgreSQL:
+# ----------------------------------------------------------
 
+# PostgreSQL:
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
