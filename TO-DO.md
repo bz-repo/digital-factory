@@ -3,9 +3,10 @@ Next steps ...
 
 ### Data processing from SPS via broker adress:
 For OPC UA:
-- Extra script for automatic data reading
-- The data is send to the frontend (extra js script: data-setup-select.js) where the user can select the variables in data-setup.html
-- The extra script needs to be processed in extra Docker container
+- Extra script for live data handling (sensor_data.py)
+- "Select Knotes" implemented -> The knotes are being stored in PostgreSQL
+- Now only the live data handling needs to be implemented -> Therefore the saved knotes should be used
+- Important: The live data handling / the extra script needs to be processed in an extra Docker container
 
 For MQTT:
 - Will be implemented later

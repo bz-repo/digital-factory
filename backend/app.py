@@ -7,9 +7,11 @@ from fastapi import FastAPI, Request, HTTPException
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from asyncua import Client
 
 from config import get_logger, test_connection
 import db_service
+from data_setup import browse_opcua_nodes_recursive
 
 from dotenv import load_dotenv
 
@@ -71,6 +73,14 @@ class BrokerPayload(BaseModel):
     mqtt_username: Optional[str] = Field(None, description="Benutzername für Authentifizierung")
     mqtt_password: Optional[str] = Field(None, description="Passwort für Authentifizierung")
 
+class OpcuaNodeItem(BaseModel):
+    node_id: str
+    node_name: Optional[str] = None
+
+class OpcuaSelectionPayload(BaseModel):
+    connection_id: str
+    selected_nodes: list[OpcuaNodeItem]
+
 # API Endpoints:
 @app.post("/api/post/broker-data")
 def receive_broker_data(payload: BrokerPayload):
@@ -105,6 +115,44 @@ def receive_broker_data(payload: BrokerPayload):
         "protocol": payload.protocol,
         "message": "Konfiguration erfolgreich gespeichert."
     }
+
+@app.get("/api/get/opcua-nodes/{connection_id}")
+async def get_opcua_nodes(connection_id: str):
+    connection = db_service.get_broker_connection(connection_id)
+    if not connection:
+        raise HTTPException(status_code=404, detail="Verbindung nicht in der Datenbank gefunden.")
+
+    if connection.protocol != "OPCUA":
+        raise HTTPException(status_code=400, detail="Diese Verbindung ist kein OPC UA Protokoll.")
+
+    try:
+        async with Client(url=connection.broker_url, timeout=5) as client:
+            objects_node = client.get_objects_node()
+            nodes_tree = await browse_opcua_nodes_recursive(objects_node, max_depth=3)
+            return {"status": "success", "connection_id": connection_id, "nodes": nodes_tree}
+    except Exception as e:
+        logger.error(f"OPC UA Verbindungsfehler für ID {connection_id} ({connection.broker_url}): {e}")
+        raise HTTPException(status_code=500, detail=f"Konnte keine Verbindung zum OPC UA Server herstellen: {str(e)}")
+
+
+@app.post("/api/post/opcua-selection")
+def save_opcua_selection(payload: OpcuaSelectionPayload):
+    if os.getenv("db_active") == "true":
+        try:
+            saved_count = db_service.save_selected_opcua_nodes(
+                connection_id=payload.connection_id,
+                nodes=[node.model_dump() for node in payload.selected_nodes]
+            )
+            return {
+                "status": "success",
+                "message": "Ausgewählte Variablen erfolgreich gespeichert",
+                "saved_count": saved_count
+            }
+        except Exception as e:
+            logger.error(f"Fehler beim Speichern der OPC UA Auswählen: {e}")
+            raise HTTPException(status_code=500, detail="Fehler beim Speichern der Variablenauswahl.")
+
+    return {"status": "success", "message": "Debug-Modus: Auswahl empfangen", "saved_count": len(payload.selected_nodes)}
 
 # For connection over Wireguard from VPS with Docker Swarm IP: uvicorn app:app --host 10.0.0.2 --port 8000 --reload
 # For local development: uvicorn app:app --host 0.0.0.0 --port 8000 --reload
