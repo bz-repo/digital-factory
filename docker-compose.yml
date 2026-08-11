@@ -8,8 +8,9 @@ version: '3.8'
 
 services:
   redis:
-    image: redis:alpine
+    image: redis:7-alpine # / redis:alpine
     command: redis-server --appendonly yes
+    restart: always
     ports:
       - "6379:6379"
 
@@ -66,6 +67,46 @@ services:
     build: .
     # Nutzt z.B. 4 Worker-Prozesse auf einem 4-Core-Server
     command: uvicorn app:app --host 0.0.0.0 --port 8000 --workers 4
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - db_active=true
+      - DATABASE_URL=postgres://mein_benutzer:geheim_passwort@db:5432/meine_datenbank
+    depends_on:
+      redis:
+        condition: service_started
+      db:
+        condition: service_healthy
+
+  websocket:
+    build: .
+    container_name: fastapi_ws
+    command: uvicorn ws_app:app --host 0.0.0.0 --port 8001
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=postgresql://myuser:mypassword@db:5432/mydatabase
+      - REDIS_URL=redis://redis:6379/0
+      - db_active=true
+    depends_on:
+      redis:
+        condition: service_started
+      db:
+        condition: service_healthy
+
+  opcua-worker:
+    build: .
+    command: python sensor_data.py
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - db_active=true
+      - DATABASE_URL=postgres://mein_benutzer:geheim_passwort@db:5432/meine_datenbank
+    depends_on:
+      redis:
+        condition: service_started
+      db:
+        condition: service_healthy
 
 volumes:
   ollama_data:

@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sendBtn.textContent = 'Speichern...';
 
     try {
-      const response = await fetch('/api/post/broker-data', {
+      const response = await fetch('/api/broker-data', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)

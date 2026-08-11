@@ -8,6 +8,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from asyncua import Client
+import redis.asyncio as aioredis
 
 from config import get_logger, test_connection
 import db_service
@@ -18,7 +19,15 @@ from dotenv import load_dotenv
 load_dotenv()
 logger = get_logger(__name__)
 
+REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
+redis_client: aioredis.Redis = None
+
 async def lifespan(app: FastAPI):
+    global redis_client
+    
+    redis_client = aioredis.from_url(REDIS_URL, decode_responses=True)  # <-- FEHLTE
+    logger.info("Redis verbindung aufgebaut.")
+
     if os.getenv("db_active") == "true":
         logger.info("Anwendung startet. Datenbankverbindung wird geprüft...")
         test_connection()
@@ -28,6 +37,8 @@ async def lifespan(app: FastAPI):
 
     yield
 
+    if redis_client:
+        await redis_client.aclose()
     logger.info("Anwendung wird beendet.")
 
 app = FastAPI(lifespan=lifespan)
@@ -81,8 +92,8 @@ class OpcuaSelectionPayload(BaseModel):
     connection_id: str
     selected_nodes: list[OpcuaNodeItem]
 
-# API Endpoints:
-@app.post("/api/post/broker-data")
+# Setup API Endpoints:
+@app.post("/api/broker-data")
 def receive_broker_data(payload: BrokerPayload):
     connection_id = str(uuid.uuid4())
     
@@ -116,7 +127,7 @@ def receive_broker_data(payload: BrokerPayload):
         "message": "Konfiguration erfolgreich gespeichert."
     }
 
-@app.get("/api/get/opcua-nodes/{connection_id}")
+@app.get("/api/opcua-nodes/{connection_id}")
 async def get_opcua_nodes(connection_id: str):
     connection = db_service.get_broker_connection(connection_id)
     if not connection:
@@ -135,21 +146,25 @@ async def get_opcua_nodes(connection_id: str):
         raise HTTPException(status_code=500, detail=f"Konnte keine Verbindung zum OPC UA Server herstellen: {str(e)}")
 
 
-@app.post("/api/post/opcua-selection")
-def save_opcua_selection(payload: OpcuaSelectionPayload):
+@app.post("/api/opcua-selection")
+async def save_opcua_selection(payload: OpcuaSelectionPayload):
     if os.getenv("db_active") == "true":
         try:
             saved_count = db_service.save_selected_opcua_nodes(
                 connection_id=payload.connection_id,
                 nodes=[node.model_dump() for node in payload.selected_nodes]
             )
+            
+            # SIGNAL AN WORKER: Subscriptions erneuern!
+            await redis_client.publish("opcua_config_reload", "reload")
+            
             return {
                 "status": "success",
                 "message": "Ausgewählte Variablen erfolgreich gespeichert",
                 "saved_count": saved_count
             }
         except Exception as e:
-            logger.error(f"Fehler beim Speichern der OPC UA Auswählen: {e}")
+            logger.error(f"Fehler beim Speichern der OPC UA Auswahl: {e}")
             raise HTTPException(status_code=500, detail="Fehler beim Speichern der Variablenauswahl.")
 
     return {"status": "success", "message": "Debug-Modus: Auswahl empfangen", "saved_count": len(payload.selected_nodes)}
