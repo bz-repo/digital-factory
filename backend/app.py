@@ -92,7 +92,7 @@ class OpcuaSelectionPayload(BaseModel):
     connection_id: str
     selected_nodes: list[OpcuaNodeItem]
 
-# Setup API Endpoints:
+# API Endpoints:
 @app.post("/api/broker-data")
 def receive_broker_data(payload: BrokerPayload):
     connection_id = str(uuid.uuid4())
@@ -155,7 +155,6 @@ async def save_opcua_selection(payload: OpcuaSelectionPayload):
                 nodes=[node.model_dump() for node in payload.selected_nodes]
             )
             
-            # SIGNAL AN WORKER: Subscriptions erneuern!
             await redis_client.publish("opcua_config_reload", "reload")
             
             return {
@@ -168,6 +167,18 @@ async def save_opcua_selection(payload: OpcuaSelectionPayload):
             raise HTTPException(status_code=500, detail="Fehler beim Speichern der Variablenauswahl.")
 
     return {"status": "success", "message": "Debug-Modus: Auswahl empfangen", "saved_count": len(payload.selected_nodes)}
+
+@app.get("/api/active-connections")
+def get_active_connections():
+    if os.getenv("db_active") == "true":
+        try:
+            connections = db_service.get_active_opcua_connections_with_nodes()
+            return {"status": "success", "data": connections}
+        except Exception as e:
+            logger.error(f"Fehler beim Laden der aktiven Verbindungen: {e}")
+            raise HTTPException(status_code=500, detail="Fehler beim Laden der Verbindungen.")
+    
+    return {"status": "success", "data": []}
 
 # For connection over Wireguard from VPS with Docker Swarm IP: uvicorn app:app --host 10.0.0.2 --port 8000 --reload
 # For local development: uvicorn app:app --host 0.0.0.0 --port 8000 --reload
