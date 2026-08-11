@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
     selectionMsg.textContent = '';
 
     try {
-      const response = await fetch(`/api/get/opcua-nodes/${activeConnectionId}`);
+      const response = await fetch(`/api/opcua-nodes/${activeConnectionId}`);
       const data = await response.json();
 
       if (!response.ok) {
@@ -111,7 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
     selectionMsg.textContent = '';
 
     try {
-      const response = await fetch('/api/post/opcua-selection', {
+      const response = await fetch('/api/opcua-selection', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

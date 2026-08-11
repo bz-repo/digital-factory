@@ -1,0 +1,121 @@
+import asyncio
+import json
+import os
+from datetime import datetime, timezone
+import redis.asyncio as aioredis
+from asyncua import Client
+from dotenv import load_dotenv
+
+from config import get_logger
+import db_service
+
+load_dotenv()
+logger = get_logger(__name__)
+
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+
+class OPCUASubscriptionHandler:
+    """Empfängt Live-Wertänderungen von OPC UA und pusht sie nach Redis."""
+    def __init__(self, connection_id: str, redis_client: aioredis.Redis):
+        self.connection_id = connection_id
+        self.redis = redis_client
+
+    async def datachange_notification(self, node, val, data):
+        node_id_str = node.nodeid.to_string()
+        payload = {
+            "connection_id": self.connection_id,
+            "node_id": node_id_str,
+            "value": val,
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
+        
+        payload_json = json.dumps(payload)
+        
+        cache_key = f"opcua:live:{self.connection_id}:{node_id_str}"
+        await self.redis.set(cache_key, payload_json)
+        
+        await self.redis.publish("opcua_live_channel", payload_json)
+        logger.debug(f"Pushed to Redis: {cache_key} -> {val}")
+
+class OPCUAManager:
+    """Verwaltet Verbindungen und Subscriptions zu allen aktiven OPC UA Servern."""
+    def __init__(self, redis_client: aioredis.Redis):
+        self.redis = redis_client
+        self.active_tasks = []
+
+    async def start_monitoring(self):
+        logger.info("Starte Überwachung der OPC UA Verbindungen...")
+        connections = db_service.get_active_opcua_connections_with_nodes()
+
+        if not connections:
+            logger.info("Keine aktiven OPC UA Verbindungen mit Variablen gefunden.")
+            return
+
+        for conn in connections:
+            task = asyncio.create_task(self._connect_and_subscribe(conn))
+            self.active_tasks.append(task)
+
+    async def _connect_and_subscribe(self, conn_data: dict):
+        connection_id = conn_data["connection_id"]
+        url = conn_data["broker_url"]
+        nodes = conn_data["nodes"]
+
+        logger.info(f"Verbinde mit OPC UA Server '{conn_data['name']}' ({url})...")
+        
+        try:
+            async with Client(url=url, timeout=10) as client:
+                handler = OPCUASubscriptionHandler(connection_id, self.redis)
+                subscription = await client.create_subscription(500, handler)
+                
+                node_objects = []
+                for node_info in nodes:
+                    try:
+                        node_obj = client.get_node(node_info["node_id"])
+                        node_objects.append(node_obj)
+                    except Exception as e:
+                        logger.error(f"Knoten {node_info['node_id']} konnte nicht aufgelöst werden: {e}")
+
+                if node_objects:
+                    await subscription.subscribe_data_change(node_objects)
+                    logger.info(f"✅ {len(node_objects)} Variablen abonniert für '{conn_data['name']}'")
+                    
+                    while True:
+                        await asyncio.sleep(1)
+
+        except asyncio.CancelledError:
+            logger.info(f"Überwachung für '{conn_data['name']}' gestoppt.")
+        except Exception as e:
+            logger.error(f"Verbindungsfehler bei '{conn_data['name']}': {e}. Reconnect in 10 Sek...")
+            await asyncio.sleep(10)
+
+    async def stop_all(self):
+        for task in self.active_tasks:
+            task.cancel()
+        self.active_tasks.clear()
+
+async def listen_for_config_reloads(manager: OPCUAManager, redis_client: aioredis.Redis):
+    """Lauscht auf Events von FastAPI, wenn neue Variablen gespeichert wurden."""
+    pubsub = redis_client.pubsub()
+    await pubsub.subscribe("opcua_config_reload")
+    logger.info("Lausche auf Konfigurations-Updates (Redis Pub/Sub)...")
+
+    async for message in pubsub.listen():
+        if message["type"] == "message":
+            logger.info("🔄 Neue Variablenauswahl erkannt! Erneuere OPC UA Subscriptions...")
+            await manager.stop_all()
+            await manager.start_monitoring()
+
+async def main():
+    redis_client = aioredis.from_url(REDIS_URL, decode_responses=True)
+    manager = OPCUAManager(redis_client)
+
+    await asyncio.gather(
+        manager.start_monitoring(),
+        listen_for_config_reloads(manager, redis_client)
+    )
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("Worker manuell beendet.")

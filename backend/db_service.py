@@ -84,6 +84,8 @@ def save_broker_connection(
     finally:
         db.close()
 
+# -------------------------------------------
+
 # Speicherung der ausgewählten OPC UA Knoten:
 class OpcuaSelectedNode(Base):
     __tablename__ = "opcua_selected_nodes"
@@ -125,5 +127,33 @@ def save_selected_opcua_nodes(connection_id: str, nodes: list[dict]) -> int:
         db.rollback()
         logger.error(f"Fehler beim Speichern der OPC UA Nodes: {e}")
         raise e
+    finally:
+        db.close()
+
+# -------------------------------------------
+
+# Lädt OPC UA Verbindungen mit ausgewählten Knoten für Live-Verarbeitung
+def get_active_opcua_connections_with_nodes():
+    db = SessionLocal()
+    try:
+        connections = db.query(BrokerConnection).filter(
+            BrokerConnection.is_active == True,
+            BrokerConnection.protocol == "OPCUA"
+        ).all()
+        
+        result = []
+        for conn in connections:
+            nodes = db.query(OpcuaSelectedNode).filter(
+                OpcuaSelectedNode.connection_id == conn.id
+            ).all()
+            
+            if nodes:
+                result.append({
+                    "connection_id": conn.id,
+                    "name": conn.name,
+                    "broker_url": conn.broker_url,
+                    "nodes": [{"node_id": n.node_id, "node_name": n.node_name} for n in nodes]
+                })
+        return result
     finally:
         db.close()

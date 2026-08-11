@@ -16,3 +16,4 @@ psycopg2-binary
 # Werkzeuge
 python-dotenv
 asyncua
+redis
