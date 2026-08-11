@@ -1,6 +1,26 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h1>Übersicht über die Live-Daten Ihrer Maschinen</h1>
-<p>Fügen Sie hier eine neue SPS-Verbindung hinzu: → <a href="{{ url_for('data_setup') }}">Neue SPS hinzufügen</a></p>
+<div class="container my-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Live-Daten Übersicht</h2>
+        <a href="{{ url_for('data_setup') }}" class="btn btn-outline-primary btn-sm">
+            + Neue SPS hinzufügen
+        </a>
+    </div>
+
+    <div id="ws-status" class="badge bg-secondary mb-3">Verbindung wird aufgebaut...</div>
+
+    <div id="dashboard-container">
+        <div class="text-center py-5 text-muted">
+            <div class="spinner-border spinner-border-sm mb-2" role="status"></div>
+            <p>Lade Konfiguration...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <!-- {{ super() }} -->
+    <script src="{{ url_for('static', path='js/ws_app_index.js') }}"></script>
 {% endblock %}

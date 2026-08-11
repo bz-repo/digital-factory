@@ -106,7 +106,6 @@ def get_broker_connection(connection_id: str) -> Optional[BrokerConnection]:
 def save_selected_opcua_nodes(connection_id: str, nodes: list[dict]) -> int:
     db = SessionLocal()
     try:
-        # Optional: Vorherige Auswahl für diese Verbindung löschen (Überschreiben)
         db.query(OpcuaSelectedNode).filter(OpcuaSelectedNode.connection_id == connection_id).delete()
         
         count = 0
