@@ -3,14 +3,14 @@ Next steps...
 
 ### Data processing from SPS via broker adress:
 For OPC UA:
-- Implement frontend live data processing in index.html with sensor_data_index.js
 - Check the container seperation for the different scripts in backend dictionary and docker-compose.yml (incl. port control)
+- Until now: Only live data values are shown in frontend -> No analysis yet! (And only from OPC UA)
 
 For MQTT:
 - Will be implemented later
 
 ### After that
-- Adding css and integrate the remaining browser alerts into page
+- Integrate remaining browser alerts into page
 - password encryption db_service.py
 
 ### Proving of ressources and async setup

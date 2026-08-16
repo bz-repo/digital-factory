@@ -1,11 +1,23 @@
 # Ollama:
-from langchain_community.llms import Ollama
+from langchain_ollama import OllamaLLM
 
-llm = Ollama(
+llm = OllamaLLM(
     base_url="http://localhost:11434",
     model="llama3"
 )
+
 # Aufruf: response = llm.invoke("...")
+
+# Oder:
+"""
+from langchain_ollama import ChatOllama
+
+chat_llm = ChatOllama(
+    base_url="http://localhost:11434",
+    model="llama3"
+)
+response = chat_llm.invoke("Hallo!")  # Gibt ein AIMessage-Objekt zurück (response.content für den Text)
+"""
 
 # ----------------------------------------------------------
 
