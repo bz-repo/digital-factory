@@ -3,7 +3,6 @@ Next steps...
 
 ### Data processing from SPS via broker adress:
 For OPC UA:
-- Check the container seperation for the different scripts in backend dictionary and docker-compose.yml (incl. port control)
 - Until now: Only live data values are shown in frontend -> No analysis yet! (And only from OPC UA)
 
 For MQTT:
@@ -20,21 +19,19 @@ For MQTT:
 
 ## Final
 ### Prove docker-compose.yml
-- Add nginx / traefik in docker-compose.yml
-- Add depens on status e.g. healthy / started
 - Add ressources for the services
-- Prove depens on services e.g. depends on db / redis
-- Check that all python services interact right with each other and start in the right sequence
+- Add registry builds
+- Prove Nginx port
+- Prove static mounts
 
 ### Files
-- Add Dockerfiles for python backend
-- Check .env variables end environment variables in docker-compose.yml
-- Check js files for the right API endpoints (due to different ports / containers)
+- Check .env variables and environment variables in docker-compose.yml
 
 ### Add desctription
 - In README.md or extra file
 - Description of individual files an how they work together
-- Overall description how the services work 
+- Overall description how the services work
+- Description of how to set up all
 
 ### Important
 API endpoint security check and open port control (even if it runs isolated / on-premises)!

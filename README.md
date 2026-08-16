@@ -1,5 +1,5 @@
 # Digital Factory
-Building an open-source predictive maintenance tool from scratch.
+Building an open-source, on-premises predictive maintenance tool from scratch.
 
 ## ROI
 Live analysis of machine data to detect early machine failures.
@@ -12,7 +12,7 @@ Live analysis of machine data to detect early machine failures.
 3. Extra section to analyse historical data
 
 ## Deployment
-One file deployment via Docker on your private hardware or on a VPS.
+One file deployment via Docker on your private hardware or VPS.
 
 ## Implemented in the future
 - ERP connection
@@ -21,3 +21,86 @@ One file deployment via Docker on your private hardware or on a VPS.
 
 ## Extra
 Pre-setup of asynchronous task management for future functions. LLM interface implementation.
+
+## Structure
+
+```text
+.
+├── backend/
+│   ├── .env
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   ├── app.py
+│   ├── ws_app.py
+│   ├── data_collector.py
+│   ├── config.py
+│   ├── db_service.py
+│   └── data_setup.py
+├── nginx/
+│   ├── Dockerfile
+│   └── default.conf
+├── plc_simulation/
+│   ├── FB_SignalSimulator_DECL.st
+│   ├── FB_SignalSimulator_IMPL.st
+│   ├── PLC_PRG_DECL.st
+│   └── PLC_PRG_IMPL.st
+├── static/
+│   ├── css/
+│   │   └── dashboard.css
+│   └── js/
+│   │   ├── data-setup-saving.js
+│   │   ├── data-setup-select.js
+│   │   ├── main.js
+│   │   ├── ml-data.js
+│   │   └── ws_app_index.js
+├── templates/
+│   ├── base.html
+│   ├── data-setup.html
+│   ├── index.html
+│   └── ml-data.html
+├── .dockerignore
+├── .gitignore
+├── docker-compose.yml
+├── README.md
+└── TO-DO.md
+```
+
+## .env (for local deployment)
+```
+# ==========================================
+# ALLGEMEINE APP KONFIGURATION
+# ==========================================
+ENVIRONMENT=development
+db_active=false
+LOG_LEVEL=INFO
+
+# ==========================================
+# POSTGRESQL DATENBANK
+# ==========================================
+POSTGRES_USER=df_user
+POSTGRES_PASSWORD=local_password
+POSTGRES_DB=digital_factory
+POSTGRES_HOST=db
+POSTGRES_PORT=5432
+
+DATABASE_URL=postgresql://df_user:local_password@db:5432/digital_factory
+
+# ==========================================
+# REDIS CACHE & MESSSAGE BROKER
+# ==========================================
+REDIS_HOST=redis
+REDIS_PORT=6379
+REDIS_URL=redis://redis:6379/0
+
+# ==========================================
+# CELERY WORKER
+# ==========================================
+CELERY_BROKER_URL=redis://redis:6379/0
+CELERY_RESULT_BACKEND=redis://redis:6379/0
+
+# ==========================================
+# OLLAMA LLM SERVER
+# ==========================================
+OLLAMA_HOST=http://ollama:11434
+OLLAMA_MODEL=llama3
+```
