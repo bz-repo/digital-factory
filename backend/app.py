@@ -180,7 +180,5 @@ def get_active_connections():
     
     return {"status": "success", "data": []}
 
-# For connection over Wireguard from VPS with Docker Swarm IP: uvicorn app:app --host 10.0.0.2 --port 8000 --reload
+# For connection over Wireguard from VPS via Docker Swarm IP: uvicorn app:app --host 10.0.0.2 --port 8000 --reload
 # For local development: uvicorn app:app --host 0.0.0.0 --port 8000 --reload
-# pkill -f uvicorn
-# Prüfen: pgrep -f uvicorn ODER ps aux | grep uvicorn

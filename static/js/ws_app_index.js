@@ -36,7 +36,7 @@ function renderEmptyState() {
             <div class="card-body">
                 <h4 class="card-title text-secondary">Noch keine Maschinen / SPS hinzugefügt</h4>
                 <p class="card-text text-muted">
-                    Es wurden bisher keine aktiven OPC UA Verbindungen mit konfigurierten Variablen gefunden.
+                    Es wurden bisher keine aktiven OPC UA oder MQTT Verbindungen mit konfigurierten Variablen gefunden.
                 </p>
                 <a href="/data-setup" class="btn btn-primary mt-2">
                     Jetzt erste SPS hinzufügen

@@ -1,5 +1,5 @@
 # Ollama
-langchain-community
+langchain-ollama
 
 # Task-Queue
 celery

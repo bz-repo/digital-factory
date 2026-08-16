@@ -1,5 +1,5 @@
 # Digital Factory
-Building an open source tool for predictive maintenance.
+Building an open-source predictive maintenance tool from scratch.
 
 ## ROI
 Live analysis of machine data to detect early machine failures.

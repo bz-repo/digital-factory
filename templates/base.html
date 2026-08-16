@@ -2,29 +2,41 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Dashboard | Live-Overview und Datenanalyse{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='css/dashboard.css') }}">
 </head>
 <body>
-    <header>
-        <nav>
-            <a href="{{ url_for('index') }}">Dashboard</a>
-            <ul>
-                <li><a href="{{ url_for('data_setup') }}" class="{% if active_page == 'data_setup' %}nav-active{% endif %}">Live-Verbindung einrichten</a></li>               
-                <li><a href="{{ url_for('ml_data') }}" class="{% if active_page == 'ml_data' %}nav-active{% endif %}">Datenanalyse</a></li>
+    <header class="app-header">
+        <nav class="app-nav">
+            <a href="{{ url_for('index') }}" class="nav-brand">Dashboard</a>
+            <button class="menu-toggle" id="menu-toggle" aria-label="Menü öffnen">
+                <span class="hamburger-bar"></span>
+                <span class="hamburger-bar"></span>
+                <span class="hamburger-bar"></span>
+            </button>
+            <ul class="nav-list" id="nav-list">
+                <li class="nav-item">
+                    <a href="{{ url_for('data_setup') }}" class="nav-link {% if active_page == 'data_setup' %}nav-active{% endif %}">Live-Verbindung einrichten</a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ url_for('ml_data') }}" class="nav-link {% if active_page == 'ml_data' %}nav-active{% endif %}">Datenanalyse</a>
+                </li>
             </ul>
         </nav>
     </header>
 
-    <main>
+    <main class="app-main container">
         {% block content %}
         {% endblock %}
     </main>
 
-    {% block scripts %}
-    {% endblock %}
-
-    <footer>
+    <footer class="app-footer">
         <p>&copy; 2026 Digital Factory | Bernhard Zoernig</p>
     </footer>
+
+    <script src="{{ url_for('static', path='js/main.js') }}"></script>
+    {% block scripts %}
+    {% endblock %}
 </body>
 </html>

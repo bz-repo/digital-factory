@@ -3,61 +3,75 @@
 {% block title %}Verbindung einrichten | OPC UA oder MQTT Adresse{% endblock %}
 
 {% block content %}
-<h1>Neue Verbindung einrichten</h1>
-<p>Geben Sie hier Ihre OPC UA oder MQTT Broker Adresse und einen eindeutig identifizierbaren Namen ein.</p>
-
-<label for="broker-url">Broker Adresse:</label>
-<input type="text" id="broker-url" name="broker-url" placeholder="opc.tcp://... oder mqtt://..." required>
-
-<label for="broker-name">Name der SPS oder Maschine:</label>
-<input type="text" id="broker-name" name="broker-name" placeholder="Bitte Namen eingeben ..." required>
-
-<div id="mqtt-extra-fields" style="display: none; margin-top: 15px; padding: 10px; border-left: 3px solid #007bff; background-color: #f8f9fa;">
-    <h3>MQTT Einstellungen</h3>
-    
-    <label for="mqtt-topic">Topic:</label>
-    <input type="text" id="mqtt-topic" name="mqtt-topic" placeholder="z. B. v1/devices/me/telemetry">
-    
-    <label for="mqtt-username">Benutzername (optional):</label>
-    <input type="text" id="mqtt-username" name="mqtt-username" placeholder="Benutzername">
-    
-    <label for="mqtt-password">Passwort (optional):</label>
-    <input type="password" id="mqtt-password" name="mqtt-password" placeholder="Passwort">
+<div class="page-header">
+    <h1>Neue Verbindung einrichten</h1>
+    <p class="subtitle">Geben Sie hier Ihre OPC UA oder MQTT Broker Adresse und einen eindeutig identifizierbaren Namen ein.</p>
 </div>
 
-<button id="send-btn" style="margin-top: 15px;">Konfiguration speichern</button>
+<div class="card form-card">
+    <div class="form-group">
+        <label for="broker-url" class="form-label">Broker Adresse:</label>
+        <input type="text" id="broker-url" name="broker-url" class="form-control" placeholder="opc.tcp://... oder mqtt://..." required>
+    </div>
 
-<div id="message-box"></div>
+    <div class="form-group">
+        <label for="broker-name" class="form-label">Name der SPS oder Maschine:</label>
+        <input type="text" id="broker-name" name="broker-name" class="form-control" placeholder="Bitte Namen eingeben ..." required>
+    </div>
 
-<div id="opcua-selection-container" style="display: none; margin-top: 25px; padding: 20px; border: 1px solid #17a2b8; border-radius: 6px; background-color: #f8f9fa;">
+    <div id="mqtt-extra-fields" class="mqtt-extra-panel">
+        <h3 class="panel-title">MQTT Einstellungen</h3>
+        
+        <div class="form-group">
+            <label for="mqtt-topic" class="form-label">Topic:</label>
+            <input type="text" id="mqtt-topic" name="mqtt-topic" class="form-control" placeholder="z. B. v1/devices/me/telemetry">
+        </div>
+        
+        <div class="form-group">
+            <label for="mqtt-username" class="form-label">Benutzername (optional):</label>
+            <input type="text" id="mqtt-username" name="mqtt-username" class="form-control" placeholder="Benutzername">
+        </div>
+        
+        <div class="form-group">
+            <label for="mqtt-password" class="form-label">Passwort (optional):</label>
+            <input type="password" id="mqtt-password" name="mqtt-password" class="form-control" placeholder="Passwort">
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button id="send-btn" class="btn btn-primary">Konfiguration speichern</button>
+    </div>
+
+    <div id="message-box" class="message-box"></div>
+</div>
+
+<div id="opcua-selection-container" class="card card-accent opcua-selection-card">
     <h3>OPC UA Sensorvariablen auswählen</h3>
-    <p>Aktuelle Verbindung: <strong id="opcua-connection-info">-</strong></p>
+    <p class="info-text">Aktuelle Verbindung: <strong id="opcua-connection-info">-</strong></p>
     
-    <button id="load-opcua-nodes-btn" type="button" style="margin-bottom: 15px; padding: 8px 16px; background-color: #17a2b8; color: white; border: none; border-radius: 4px; cursor: pointer;">
-        🔍 OPC UA Server durchsuchen & Variablen laden
+    <button id="load-opcua-nodes-btn" type="button" class="btn btn-info">
+        🔍 OPC UA Server durchsuchen &amp; Variablen laden
     </button>
     
-    <div id="opcua-nodes-loading" style="display: none; color: #6c757d; margin-bottom: 10px;">
+    <div id="opcua-nodes-loading" class="status-loading">
         ⏳ Verbinde mit OPC UA Server und lese Variablenstruktur aus. Bitte warten...
     </div>
 
-    <div id="opcua-nodes-tree" style="max-height: 400px; overflow-y: auto; background: #ffffff; padding: 15px; border: 1px solid #ced4da; border-radius: 4px;">
-        <em style="color: #6c757d;">Klicken Sie oben auf "Variablen laden", um die verfügbaren Knoten auszulesen.</em>
+    <div id="opcua-nodes-tree" class="nodes-tree-container">
+        <em class="text-muted">Klicken Sie oben auf "Variablen laden", um die verfügbaren Knoten auszulesen.</em>
     </div>
 
-    <button id="save-opcua-selection-btn" type="button" style="margin-top: 15px; padding: 8px 16px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer;" disabled>
+    <button id="save-opcua-selection-btn" type="button" class="btn btn-success" disabled>
         Ausgewählte Variablen speichern
     </button>
     
-    <div id="opcua-selection-message" style="margin-top: 10px; font-weight: bold;"></div>
+    <div id="opcua-selection-message" class="selection-message"></div>
 </div>
 
-<h2>Überwachte Maschinen (aktiv)</h2>
-
+<h2 class="section-title">Überwachte Maschinen (aktiv)</h2>
 {% endblock %}
 
 {% block scripts %}
-    <!-- {{ super() }} -->
     <script src="{{ url_for('static', path='js/data-setup-saving.js') }}"></script>
     <script src="{{ url_for('static', path='js/data-setup-select.js') }}"></script>
 {% endblock %}
