@@ -1,115 +1,171 @@
-# Ollama
-# Redis
-# Celery
-# PostgreSQL
-
-# Beispiel:
 version: '3.8'
 
+# ==============================================================================
+# HINWEIS FÜR PRODUCTION / SERVER DEPLOYMENT (STATIC FILES MOUNT):
+# Soll der static-Ordner manuell auf dem Host aktualisiert werden, erstelle den Ordner:
+#   sudo mkdir -p /opt/digital-factory/static
+#   sudo chmod -R 755 /opt/digital-factory/static
+#   sudo chown -R $USER:$USER /opt/digital-factory/static
+# Und binde ihn unten im nginx Service als Volume ein:
+#   - /opt/digital-factory/static:/app/static:ro
+# ==============================================================================
+
 services:
-  redis:
-    image: redis:7-alpine # / redis:alpine
-    command: redis-server --appendonly yes
-    restart: always
+  # --- NGINX (Reverse Proxy & Frontend Einstiegspunkt) ---
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    image: digital-factory-nginx:local
+    container_name: df_nginx
+    # Über Docker Swarm IP per Wireguard vom VPS erreichbar
     ports:
-      - "6379:6379"
-
-  ollama:
-    image: ollama/ollama
-    ports:
-      - "11434:11434"
+      - "10.0.0.2:8000:80"
+    networks:
+      - df_network
     volumes:
-      - ollama_data:/root/.ollama
-
-  # WORKER 1: Nur für OCR Tasks (z. B. max 4 Tasks parallel für CPU Core Nutzung)
-  worker_ocr:
-    build: .
-    command: celery -A tasks.celery_app worker -Q ocr_queue --concurrency=4 --loglevel=info
-    environment:
-      - REDIS_HOST=redis
+      - ./static:/app/static:ro
+      # Alternativ für Server-Deployment:
+      # - /opt/digital-factory/static:/app/static:ro
     depends_on:
-      - redis
+      web:
+        condition: service_started
+      websocket:
+        condition: service_started
+    restart: always
 
-  # WORKER 2: Nur für Ollama Tasks (STRIKT 1 Task parallel, schützt VRAM/RAM)
-  worker_ollama:
-    build: .
-    command: celery -A tasks.celery_app worker -Q ollama_queue --concurrency=1 --loglevel=info
-    environment:
-      - REDIS_HOST=redis
-      - OLLAMA_HOST=http://ollama:11434
+  # --- FASTAPI WEB APP (Hauptanwendung) ---
+  web:
+    build:
+      context: .
+      dockerfile: ./backend/Dockerfile
+    image: digital-factory-backend:local
+    container_name: df_web
+    command: uvicorn app:app --host 0.0.0.0 --port 8000 --workers 4
+    env_file:
+      - ./backend/.env
+    networks:
+      - df_network
     depends_on:
-      - redis
-      - ollama
+      redis:
+        condition: service_started
+      db:
+        condition: service_healthy
+    restart: always
 
+  # --- FASTAPI WEBSOCKET SERVICE ---
+  websocket:
+    build:
+      context: .
+      dockerfile: ./backend/Dockerfile
+    image: digital-factory-backend:local
+    container_name: df_websocket
+    command: uvicorn ws_app:app --host 0.0.0.0 --port 8001
+    env_file:
+      - ./backend/.env
+    networks:
+      - df_network
+    depends_on:
+      redis:
+        condition: service_started
+      db:
+        condition: service_healthy
+    restart: always
+
+  # --- OPC UA DATA COLLECTOR WORKER ---
+  opcua-worker:
+    build:
+      context: .
+      dockerfile: ./backend/Dockerfile
+    image: digital-factory-backend:local
+    container_name: df_opcua_worker
+    command: python data_collector.py
+    env_file:
+      - ./backend/.env
+    networks:
+      - df_network
+    depends_on:
+      redis:
+        condition: service_started
+      db:
+        condition: service_healthy
+    restart: always
+
+  # --- REDIS (Cache & Pub/Sub Broker) ---
+  redis:
+    image: redis:7-alpine
+    container_name: df_redis
+    command: redis-server --appendonly yes
+    networks:
+      - df_network
+    volumes:
+      - redis_data:/data
+    restart: always
+
+  # --- POSTGRESQL DATENBANK ---
   db:
     image: postgres:16-alpine
-    restart: always
-    environment:
-      POSTGRES_USER: myuser
-      POSTGRES_PASSWORD: mypassword
-      POSTGRES_DB: mydatabase
-    ports:
-      - "5432:5432"
+    container_name: df_postgres
+    env_file:
+      - ./backend/.env
+    networks:
+      - df_network
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U myuser -d mydatabase"]
+      test: ["CMD-SHELL", "pg_isready -U digital_user -d digital_factory"]
       interval: 5s
       timeout: 5s
       retries: 5
-
-  # Optional: Web-GUI zur Verwaltung der Datenbank (unter http://localhost:8080 erreichbar)
-  adminer:
-    image: adminer
     restart: always
-    ports:
-      - "8080:8080"
 
-# Für app.py dann:
-  web:
-    build: .
-    # Nutzt z.B. 4 Worker-Prozesse auf einem 4-Core-Server
-    command: uvicorn app:app --host 0.0.0.0 --port 8000 --workers 4
-    ports:
-      - "8000:8000"
-    environment:
-      - REDIS_URL=redis://redis:6379/0
-      - db_active=true
-      - DATABASE_URL=postgres://mein_benutzer:geheim_passwort@db:5432/meine_datenbank
-    depends_on:
-      redis:
-        condition: service_started
-      db:
-        condition: service_healthy
+  # ==============================================================================
+  # ZUKÜNFTIGE SERVICES 
+  # ==============================================================================
 
-  websocket:
-    build: .
-    command: uvicorn ws_app:app --host 0.0.0.0 --port 8001
-    ports:
-      - "8001:8001"
-    environment:
-      - DATABASE_URL=postgresql://myuser:mypassword@db:5432/mydatabase
-      - REDIS_URL=redis://redis:6379/0
-      - db_active=true
-    depends_on:
-      redis:
-        condition: service_started
-      db:
-        condition: service_healthy
+  # --- OLLAMA (Local LLM Engine) ---
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   container_name: df_ollama
+  #   networks:
+  #     - df_network
+  #   volumes:
+  #     - ollama_data:/root/.ollama
+  #   restart: always
 
-  opcua-worker:
-    build: .
-    command: python data_collector.py
-    environment:
-      - REDIS_URL=redis://redis:6379/0
-      - db_active=true
-      - DATABASE_URL=postgres://mein_benutzer:geheim_passwort@db:5432/meine_datenbank
-    depends_on:
-      redis:
-        condition: service_started
-      db:
-        condition: service_healthy
+  # --- CELERY WORKER 1: OCR Tasks ---
+  # worker_ocr:
+  #   image: digital-factory-backend:local
+  #   container_name: df_worker_ocr
+  #   command: celery -A tasks.celery_app worker -Q ocr_queue --concurrency=4 --loglevel=info
+  #   env_file:
+  #     - ./backend/.env
+  #   networks:
+  #     - df_network
+  #   depends_on:
+  #     - redis
+  #     - db
+  #   restart: always
+
+  # --- CELERY WORKER 2: Ollama LLM Tasks ---
+  # worker_ollama:
+  #   image: digital-factory-backend:local
+  #   container_name: df_worker_ollama
+  #   command: celery -A tasks.celery_app worker -Q ollama_queue --concurrency=1 --loglevel=info
+  #   env_file:
+  #     - ./backend/.env
+  #   networks:
+  #     - df_network
+  #   depends_on:
+  #     - redis
+  #     - ollama
+  #   restart: always
+
+networks:
+  df_network:
+    driver: bridge
 
 volumes:
-  ollama_data:
+  redis_data:
   postgres_data:
+  # ollama_data: # Für spätere Ollama-Aktivierung
