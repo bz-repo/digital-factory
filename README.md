@@ -70,9 +70,9 @@ Pre-setup of asynchronous task management for future functions. LLM interface im
 # ==========================================
 # ALLGEMEINE APP KONFIGURATION
 # ==========================================
-ENVIRONMENT=development
-db_active=false
-LOG_LEVEL=INFO
+ENVIRONMENT=production (wird noch nicht verwendet)
+db_active=true
+LOG_LEVEL=INFO (wird noch nicht verwendet)
 
 # ==========================================
 # POSTGRESQL DATENBANK

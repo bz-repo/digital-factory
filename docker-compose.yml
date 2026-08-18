@@ -111,7 +111,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U digital_user -d digital_factory"]
+      test: ["CMD-SHELL", "pg_isready -U df_user -d digital_factory"]
       interval: 5s
       timeout: 5s
       retries: 5
