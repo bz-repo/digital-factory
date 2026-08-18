@@ -1,9 +1,35 @@
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# ----------------------------------------------------------
+
+# Logging:
+import logging
+import sys
+
+def get_logger(name: str = __name__) -> logging.Logger:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+        datefmt='%d-%m-%Y %H:%M:%S',
+        handlers=[
+            logging.StreamHandler(sys.stdout)
+        ]
+    )
+    return logging.getLogger(name)
+
+logger = get_logger(__name__)
+
+# ----------------------------------------------------------
+
 # Ollama:
 from langchain_ollama import OllamaLLM
 
 llm = OllamaLLM(
-    base_url="http://localhost:11434",
-    model="llama3"
+    base_url=os.getenv("OLLAMA_HOST", "http://localhost:11434"),
+    model=os.getenv("OLLAMA_MODEL", "llama3")
 )
 
 # Aufruf: response = llm.invoke("...")
@@ -27,8 +53,8 @@ from celery import Celery
 # Celery Setup (Broker & Backend in DB 0):
 celery_app = Celery(
     "app_tasks",
-    broker="redis://localhost:6379/0",
-    backend="redis://localhost:6379/0"
+    broker=os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0"),
+    backend=os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/0")
 )
 
 celery_app.conf.update(
@@ -62,10 +88,12 @@ def process_ollama(session_id: str, prompt: str):
 from langchain_community.chat_message_histories import RedisChatMessageHistory
 
 def get_chat_history(session_id: str):
+    redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0").rsplit('/', 1)[0] + "/1"
+    
     return RedisChatMessageHistory(
         session_id=session_id,
-        url="redis://localhost:6379/1",
-        ttl=86400 # (Chats nach 24h löschen)
+        url=redis_url,
+        ttl=86400
     )
 
 """
@@ -83,29 +111,14 @@ print(history.messages)
 
 # ----------------------------------------------------------
 
-# Logging:
-import logging
-import sys
-
-def get_logger(name: str = __name__) -> logging.Logger:
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-        datefmt='%d-%m-%Y %H:%M:%S',
-        handlers=[
-            logging.StreamHandler(sys.stdout)
-        ]
-    )
-    return logging.getLogger(name)
-
-# ----------------------------------------------------------
-
 # PostgreSQL:
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
-# Format: postgresql://USER:PASSWORD@HOST:PORT/DATABASE
-DATABASE_URL = "postgresql://myuser:mypassword@localhost:5432/mydatabase"
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql://df_user:local_password@localhost:5432/digital_factory"
+)
 
 engine = create_engine(DATABASE_URL, echo=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -114,6 +127,6 @@ def test_connection():
     try:
         with engine.connect() as connection:
             result = connection.execute(text("SELECT 1;"))
-            logging.info(f"SQLAlchemy verbindung erfolgreich: {result.scalar()}")
+            logger.info(f"SQLAlchemy verbindung erfolgreich: {result.scalar()}")
     except Exception as e:
-        logging.info(f"Fehler: {e}")
+        logger.error(f"Fehler: {e}")
