@@ -60,33 +60,36 @@ class OPCUAManager:
         url = conn_data["broker_url"]
         nodes = conn_data["nodes"]
 
-        logger.info(f"Verbinde mit OPC UA Server '{conn_data['name']}' ({url})...")
-        
-        try:
-            async with Client(url=url, timeout=10) as client:
-                handler = OPCUASubscriptionHandler(connection_id, self.redis)
-                subscription = await client.create_subscription(500, handler)
-                
-                node_objects = []
-                for node_info in nodes:
-                    try:
-                        node_obj = client.get_node(node_info["node_id"])
-                        node_objects.append(node_obj)
-                    except Exception as e:
-                        logger.error(f"Knoten {node_info['node_id']} konnte nicht aufgelöst werden: {e}")
-
-                if node_objects:
-                    await subscription.subscribe_data_change(node_objects)
-                    logger.info(f"✅ {len(node_objects)} Variablen abonniert für '{conn_data['name']}'")
+        while True:
+            logger.info(f"Verbinde mit OPC UA Server '{conn_data['name']}' ({url})...")
+            
+            try:
+                async with Client(url=url, timeout=10) as client:
+                    handler = OPCUASubscriptionHandler(connection_id, self.redis)
+                    subscription = await client.create_subscription(500, handler)
                     
-                    while True:
-                        await asyncio.sleep(1)
+                    node_objects = []
+                    for node_info in nodes:
+                        try:
+                            node_obj = client.get_node(node_info["node_id"])
+                            node_objects.append(node_obj)
+                        except Exception as e:
+                            logger.error(f"Knoten {node_info['node_id']} konnte nicht aufgelöst werden: {e}")
 
-        except asyncio.CancelledError:
-            logger.info(f"Überwachung für '{conn_data['name']}' gestoppt.")
-        except Exception as e:
-            logger.error(f"Verbindungsfehler bei '{conn_data['name']}': {e}. Reconnect in 10 Sek...")
-            await asyncio.sleep(10)
+                    if node_objects:
+                        await subscription.subscribe_data_change(node_objects)
+                        logger.info(f"✅ {len(node_objects)} Variablen abonniert für '{conn_data['name']}'")
+                        
+                        while True:
+                            await asyncio.sleep(1)
+
+            except asyncio.CancelledError:
+                logger.info(f"Überwachung für '{conn_data['name']}' gestoppt.")
+                break
+                
+            except Exception as e:
+                logger.error(f"Verbindungsfehler bei '{conn_data['name']}': {e}. Reconnect in 10 Sek...")
+                await asyncio.sleep(10)
 
     async def stop_all(self):
         for task in self.active_tasks:

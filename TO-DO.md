@@ -15,12 +15,10 @@ For MQTT:
 - Prove implementation of Alembic for db initialization
 
 ### Proving of ressources
-- Uvicorn workers set in docker-compose.yml?
-- Reccources right in docker-compose.yml (also Gunicorn workers)?
+- Gunicorn and Uvicorn workers right in docker-compose.yml?
 
 ## Final
 ### Prove docker-compose.yml
-- Add ressources for the services
 - Add registry builds
 - Prove Nginx port
 - Prove static mounts
