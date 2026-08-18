@@ -117,7 +117,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, Asyn
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql+asyncpg://df_user:local_password@localhost:5432/digital_factory"
+    "postgresql+asyncpg://df_user:Your_Secure_Password@localhost:5432/digital_factory"
 )
 
 async_engine = create_async_engine(DATABASE_URL, echo=True)

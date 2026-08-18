@@ -50,7 +50,7 @@ services:
       dockerfile: ./backend/Dockerfile
     image: digital-factory-backend:local
     container_name: df_db_init
-    command: python -c "import db_service; db_service.init_db()"
+    command: python -c "import asyncio, db_service; asyncio.run(db_service.init_db())"
     env_file:
       - ./backend/.env
     networks:
@@ -67,7 +67,13 @@ services:
       dockerfile: ./backend/Dockerfile
     image: digital-factory-backend:local
     container_name: df_web
-    command: uvicorn app:app --host 0.0.0.0 --port 8000 --workers 4
+    command: >
+      gunicorn app:app
+      -w ${GUNICORN_WORKERS:-2}
+      --threads ${GUNICORN_THREADS:-2}
+      --worker-class uvicorn.workers.UvicornWorker
+      -b 0.0.0.0:8000
+      --timeout ${GUNICORN_TIMEOUT:-120}
     env_file:
       - ./backend/.env
     networks:
@@ -79,6 +85,12 @@ services:
         condition: service_healthy
       db-init:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     restart: always
 
   # --- FASTAPI WEBSOCKET SERVICE ---
@@ -145,7 +157,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U df_user -d digital_factory"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 5

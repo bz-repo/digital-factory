@@ -1,24 +1,27 @@
-# Langchain
-langchain-ollama
-langchain_community
+# Web Framework & App Server
+fastapi>=0.111.0
+pydantic>=2.7.0
+jinja2>=3.1.4
+uvicorn[standard]>=0.30.0
+gunicorn>=22.0.0
 
-# Task-Queue
-celery
+# Database & Async ORM
+SQLAlchemy>=2.0.30
+asyncpg>=0.29.0
+psycopg2-binary>=2.9.9
 
-# Frontend-UI
-fastapi
-jinja2
-uvicorn
-gunicorn
+# OPC UA & Caching / PubSub
+asyncua>=1.1.0
+redis>=5.0.4
 
-# DB
-sqlalchemy
-psycopg2-binary
-SQLAlchemy>=2.0.0
-asyncpg
+# Task Queue
+celery>=5.4.0
 
-# Werkzeuge
-python-dotenv
-asyncua
-redis
-cryptography==41.0.3
+# LLM & LangChain
+langchain>=0.2.0
+langchain-ollama>=0.1.1
+langchain-community>=0.2.0
+
+# Tools
+python-dotenv>=1.0.1
+cryptography>=41.0.3

@@ -20,4 +20,4 @@ WORKDIR /app/backend
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["gunicorn", "app:app", "-w", "2", "--threads", "2", "-k", "uvicorn.workers.UvicornWorker", "-b", "0.0.0.0:8000"]

@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 import redis.asyncio as aioredis
 
-from config import get_logger, test_connection
+from config import get_logger, test_connection, async_engine
 
 logger = get_logger(__name__)
 
@@ -20,9 +20,17 @@ async def lifespan(app: FastAPI):
         await test_connection()
         
     redis_client = aioredis.from_url(REDIS_URL, decode_responses=True)
+    
     yield
     
-    await redis_client.aclose()
+    if redis_client:
+        await redis_client.aclose()
+        logger.info("Redis verbindung geschossen.")
+
+    if os.getenv("db_active") == "true":
+        await async_engine.dispose()
+        logger.info("Datenbank-Engine Verbindungspool geschlossen.")
+
     logger.info("WebSocket-Service wird beendet.")
 
 app = FastAPI(lifespan=lifespan)

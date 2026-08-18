@@ -65,7 +65,7 @@ Pre-setup of asynchronous task management for future functions. LLM interface im
 └── TO-DO.md
 ```
 
-## .env (for local deployment)
+## .env example
 ```
 # ==========================================
 # APP CONFIGURATION
@@ -75,9 +75,16 @@ db_active=true
 LOG_LEVEL=INFO (not used yet)
 
 # ==========================================
+# Gunicorn
+# ==========================================
+# Adjust to server ressources!
+GUNICORN_WORKERS=2
+GUNICORN_THREADS=2
+GUNICORN_TIMEOUT=120
+
+# ==========================================
 # Security
 # ==========================================
-
 # Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 SECRET_ENCRYPTION_KEY=Your_Generated_32_Byte_Base64_Key
 
@@ -86,12 +93,12 @@ SECRET_ENCRYPTION_KEY=Your_Generated_32_Byte_Base64_Key
 # POSTGRESQL DATENBANK
 # ==========================================
 POSTGRES_USER=df_user
-POSTGRES_PASSWORD=local_password
+POSTGRES_PASSWORD=Your_Secure_Password
 POSTGRES_DB=digital_factory
 POSTGRES_HOST=db
 POSTGRES_PORT=5432
 
-DATABASE_URL=postgresql+asyncpg://df_user:local_password@localhost:5432/digital_factory
+DATABASE_URL=postgresql+asyncpg://df_user:Your_Secure_Password@db:5432/digital_factory
 
 # ==========================================
 # REDIS CACHE & MESSSAGE BROKER

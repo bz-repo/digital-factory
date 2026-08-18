@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from asyncua import Client
 import redis.asyncio as aioredis
 
-from config import get_logger, test_connection
+from config import get_logger, test_connection, async_engine
 import db_service
 from data_setup import browse_opcua_nodes_recursive
 
@@ -38,9 +38,19 @@ async def lifespan(app: FastAPI):
 
     if redis_client:
         await redis_client.aclose()
+        logger.info("Redis verbindung geschossen.")
+
+    if os.getenv("db_active") == "true":
+        await async_engine.dispose()
+        logger.info("Datenbank-Engine Verbindungspool geschlossen.")
+
     logger.info("Anwendung wird beendet.")
 
 app = FastAPI(lifespan=lifespan)
+
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR.parent / "templates"
