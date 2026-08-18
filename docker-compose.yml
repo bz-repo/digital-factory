@@ -1,5 +1,3 @@
-version: '3.8'
-
 # ==============================================================================
 # HINWEIS FÜR PRODUCTION / SERVER DEPLOYMENT (STATIC FILES MOUNT):
 # Soll der static-Ordner manuell auf dem Host aktualisiert werden, erstelle den Ordner:
