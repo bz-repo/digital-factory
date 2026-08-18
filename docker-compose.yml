@@ -32,6 +32,22 @@ services:
         condition: service_started
     restart: always
 
+  # --- DB INITIALISIERUNG (Einmaliger Start) ---
+  db-init:
+    build:
+      context: .
+      dockerfile: ./backend/Dockerfile
+    container_name: df_db_init
+    command: python -c "import db_service; db_service.init_db()"
+    env_file:
+      - ./backend/.env
+    networks:
+      - df_network
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
   # --- FASTAPI WEB APP (Hauptanwendung) ---
   web:
     build:
@@ -49,6 +65,8 @@ services:
         condition: service_started
       db:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     restart: always
 
   # --- FASTAPI WEBSOCKET SERVICE ---
@@ -68,6 +86,8 @@ services:
         condition: service_started
       db:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     restart: always
 
   # --- OPC UA DATA COLLECTOR WORKER ---
@@ -87,6 +107,8 @@ services:
         condition: service_started
       db:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     restart: always
 
   # --- REDIS (Cache & Pub/Sub Broker) ---

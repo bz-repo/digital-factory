@@ -12,6 +12,9 @@ For MQTT:
 - Integrate remaining browser alerts into page
 - password encryption db_service.py
 
+### Later
+- Prove implementation of Alembic for db initialization
+
 ### Proving of ressources and async setup
 - Async or normal processing?
 - Redis and Celery correct implemented?

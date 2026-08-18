@@ -31,7 +31,6 @@ async def lifespan(app: FastAPI):
     if os.getenv("db_active") == "true":
         logger.info("Anwendung startet. Datenbankverbindung wird geprüft...")
         test_connection()
-        db_service.init_db()
     else:
         logger.info("Datenbankverbindung wird übersprungen (Debug-Modus).")
 
