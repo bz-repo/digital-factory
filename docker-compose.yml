@@ -8,6 +8,17 @@
 #   - /opt/digital-factory/static:/app/static:ro
 # ==============================================================================
 
+# ==============================================================================
+# HINWEIS ZU DATEIRECHTEN (STATIC FILES IM HOME-VERZEICHNIS):
+# Falls das Projekt unter /home/$USER liegt, muss Nginx im Container Lese- und Durchgangsrechte erhalten (sonst HTTP 403 Fehler):
+#
+# 1. Durchqueren des Home-Ordners erlauben:
+#    sudo chmod o+x /home/$USER
+#
+# 2. Lese- und Ausführrechte für den static-Ordner setzen:
+#    sudo chmod -R 755 ./static
+# ==============================================================================
+
 services:
   # --- NGINX (Reverse Proxy & Frontend Einstiegspunkt) ---
   nginx:
@@ -37,6 +48,7 @@ services:
     build:
       context: .
       dockerfile: ./backend/Dockerfile
+    image: digital-factory-backend:local
     container_name: df_db_init
     command: python -c "import db_service; db_service.init_db()"
     env_file:
