@@ -25,12 +25,12 @@ redis_client: aioredis.Redis = None
 async def lifespan(app: FastAPI):
     global redis_client
     
-    redis_client = aioredis.from_url(REDIS_URL, decode_responses=True)  # <-- FEHLTE
+    redis_client = aioredis.from_url(REDIS_URL, decode_responses=True)
     logger.info("Redis verbindung aufgebaut.")
 
     if os.getenv("db_active") == "true":
         logger.info("Anwendung startet. Datenbankverbindung wird geprüft...")
-        test_connection()
+        await test_connection()
     else:
         logger.info("Datenbankverbindung wird übersprungen (Debug-Modus).")
 
@@ -93,7 +93,7 @@ class OpcuaSelectionPayload(BaseModel):
 
 # API Endpoints:
 @app.post("/api/broker-data")
-def receive_broker_data(payload: BrokerPayload):
+async def receive_broker_data(payload: BrokerPayload):
     connection_id = str(uuid.uuid4())
     
     logger.info(
@@ -104,7 +104,7 @@ def receive_broker_data(payload: BrokerPayload):
 
     if os.getenv("db_active") == "true":
         try:
-            db_service.save_broker_connection(
+            await db_service.save_broker_connection(
                 connection_id=connection_id,
                 name=payload.broker_name,
                 broker_url=payload.broker_url,
@@ -128,7 +128,7 @@ def receive_broker_data(payload: BrokerPayload):
 
 @app.get("/api/opcua-nodes/{connection_id}")
 async def get_opcua_nodes(connection_id: str):
-    connection = db_service.get_broker_connection(connection_id)
+    connection = await db_service.get_broker_connection(connection_id)
     if not connection:
         raise HTTPException(status_code=404, detail="Verbindung nicht in der Datenbank gefunden.")
 
@@ -144,12 +144,11 @@ async def get_opcua_nodes(connection_id: str):
         logger.error(f"OPC UA Verbindungsfehler für ID {connection_id} ({connection.broker_url}): {e}")
         raise HTTPException(status_code=500, detail=f"Konnte keine Verbindung zum OPC UA Server herstellen: {str(e)}")
 
-
 @app.post("/api/opcua-selection")
 async def save_opcua_selection(payload: OpcuaSelectionPayload):
     if os.getenv("db_active") == "true":
         try:
-            saved_count = db_service.save_selected_opcua_nodes(
+            saved_count = await db_service.save_selected_opcua_nodes(
                 connection_id=payload.connection_id,
                 nodes=[node.model_dump() for node in payload.selected_nodes]
             )
@@ -168,10 +167,10 @@ async def save_opcua_selection(payload: OpcuaSelectionPayload):
     return {"status": "success", "message": "Debug-Modus: Auswahl empfangen", "saved_count": len(payload.selected_nodes)}
 
 @app.get("/api/active-connections")
-def get_active_connections():
+async def get_active_connections():
     if os.getenv("db_active") == "true":
         try:
-            connections = db_service.get_active_opcua_connections_with_nodes()
+            connections = await db_service.get_active_opcua_connections_with_nodes()
             return {"status": "success", "data": connections}
         except Exception as e:
             logger.error(f"Fehler beim Laden der aktiven Verbindungen: {e}")

@@ -9,12 +9,16 @@ celery
 fastapi
 jinja2
 uvicorn
+gunicorn
 
-# PostgreSQL
+# DB
 sqlalchemy
 psycopg2-binary
+SQLAlchemy>=2.0.0
+asyncpg
 
 # Werkzeuge
 python-dotenv
 asyncua
 redis
+cryptography==41.0.3
