@@ -68,11 +68,19 @@ Pre-setup of asynchronous task management for future functions. LLM interface im
 ## .env (for local deployment)
 ```
 # ==========================================
-# ALLGEMEINE APP KONFIGURATION
+# APP CONFIGURATION
 # ==========================================
-ENVIRONMENT=production (wird noch nicht verwendet)
+ENVIRONMENT=production (not used yet)
 db_active=true
-LOG_LEVEL=INFO (wird noch nicht verwendet)
+LOG_LEVEL=INFO (not used yet)
+
+# ==========================================
+# Security
+# ==========================================
+
+# Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+SECRET_ENCRYPTION_KEY=Your_Generated_32_Byte_Base64_Key
+
 
 # ==========================================
 # POSTGRESQL DATENBANK
@@ -83,7 +91,7 @@ POSTGRES_DB=digital_factory
 POSTGRES_HOST=db
 POSTGRES_PORT=5432
 
-DATABASE_URL=postgresql://df_user:local_password@db:5432/digital_factory
+DATABASE_URL=postgresql+asyncpg://df_user:local_password@localhost:5432/digital_factory
 
 # ==========================================
 # REDIS CACHE & MESSSAGE BROKER

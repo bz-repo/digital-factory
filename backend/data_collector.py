@@ -45,7 +45,7 @@ class OPCUAManager:
 
     async def start_monitoring(self):
         logger.info("Starte Überwachung der OPC UA Verbindungen...")
-        connections = db_service.get_active_opcua_connections_with_nodes()
+        connections = await db_service.get_active_opcua_connections_with_nodes()
 
         if not connections:
             logger.info("Keine aktiven OPC UA Verbindungen mit Variablen gefunden.")

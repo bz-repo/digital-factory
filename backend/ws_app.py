@@ -17,7 +17,7 @@ async def lifespan(app: FastAPI):
     
     if os.getenv("db_active") == "true":
         logger.info("Prüfe Datenbankverbindung für WebSocket-Service...")
-        test_connection()
+        await test_connection()
         
     redis_client = aioredis.from_url(REDIS_URL, decode_responses=True)
     yield

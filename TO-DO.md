@@ -10,15 +10,13 @@ For MQTT:
 
 ### After that
 - Integrate remaining browser alerts into page
-- password encryption db_service.py
 
 ### Later
 - Prove implementation of Alembic for db initialization
 
-### Proving of ressources and async setup
-- Async or normal processing?
-- Redis and Celery correct implemented?
-- Uvicorn worker set in docker-compose.yml?
+### Proving of ressources
+- Uvicorn workers set in docker-compose.yml?
+- Reccources right in docker-compose.yml (also Gunicorn workers)?
 
 ## Final
 ### Prove docker-compose.yml

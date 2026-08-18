@@ -112,21 +112,27 @@ print(history.messages)
 # ----------------------------------------------------------
 
 # PostgreSQL:
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://df_user:local_password@localhost:5432/digital_factory"
+    "postgresql+asyncpg://df_user:local_password@localhost:5432/digital_factory"
 )
 
-engine = create_engine(DATABASE_URL, echo=True)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+async_engine = create_async_engine(DATABASE_URL, echo=True)
 
-def test_connection():
+AsyncSessionLocal = async_sessionmaker(
+    bind=async_engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+    autoflush=False
+)
+
+async def test_connection():
     try:
-        with engine.connect() as connection:
-            result = connection.execute(text("SELECT 1;"))
+        async with async_engine.connect() as connection:
+            result = await connection.execute(text("SELECT 1;"))
             logger.info(f"SQLAlchemy verbindung erfolgreich: {result.scalar()}")
     except Exception as e:
-        logger.error(f"Fehler: {e}")
+        logger.error(f"Fehler bei DB-Verbindungstest: {e}")
