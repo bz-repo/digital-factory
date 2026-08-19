@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Column, String, DateTime, Boolean, select, delete
+from sqlalchemy import Column, String, DateTime, Boolean, select
 from sqlalchemy.orm import declarative_base
 from cryptography.fernet import Fernet
 from dotenv import load_dotenv
@@ -23,7 +23,7 @@ if not cipher_suite:
 
 # -------------------------------------------
 
-# Broker Name und Adresse sowie MQTT Logindaten speichern:
+# Datenbank-Modelle:
 class BrokerConnection(Base):
     __tablename__ = "broker_connections"
 
@@ -41,56 +41,6 @@ class BrokerConnection(Base):
     
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
-async def init_db():
-    try:
-        async with async_engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-        logger.info("Datenbank-Tabellen wurden erfolgreich initialisiert/geprüft.")
-    except Exception as e:
-        logger.error(f"Fehler bei der Tabellen-Initialisierung: {e}")
-        raise e
-
-async def save_broker_connection(
-    connection_id: str, 
-    name: str, 
-    broker_url: str,
-    protocol: str = "UNKNOWN",
-    mqtt_topic: Optional[str] = None,
-    mqtt_username: Optional[str] = None,
-    mqtt_password: Optional[str] = None,
-    is_active: bool = True,
-    status: str = "configured"
-):
-    encrypted_pw = mqtt_password
-    if mqtt_password and cipher_suite:
-        encrypted_pw = cipher_suite.encrypt(mqtt_password.encode()).decode()
-
-    async with AsyncSessionLocal() as db:
-        try:
-            new_connection = BrokerConnection(
-                id=connection_id,
-                name=name,
-                broker_url=broker_url,
-                protocol=protocol,
-                mqtt_topic=mqtt_topic,
-                mqtt_username=mqtt_username,
-                mqtt_password=encrypted_pw,
-                is_active=is_active,
-                status=status
-            )
-            db.add(new_connection)
-            await db.commit()
-            await db.refresh(new_connection)
-            logger.info(f"Verbindung in PostgreSQL gespeichert: ID={connection_id} ({protocol})")
-            return new_connection
-        except Exception as e:
-            await db.rollback()
-            logger.error(f"Fehler beim Speichern in der Datenbank: {e}")
-            raise e
-
-# -------------------------------------------
-
-# Speicherung der ausgewählten OPC UA Knoten:
 class OpcuaSelectedNode(Base):
     __tablename__ = "opcua_selected_nodes"
 
@@ -100,6 +50,22 @@ class OpcuaSelectedNode(Base):
     node_name = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+# -------------------------------------------
+
+async def init_db():
+    try:
+        async with async_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        logger.info("Datenbank-Tabellen wurden erfolgreich initialisiert/geprüft.")
+    except Exception as e:
+        logger.error(f"Fehler bei der Tabellen-Initialisierung: {e}")
+        raise e
+
+# Wird über docker-compose.yml aufgerufen
+
+# -------------------------------------------
+
+# Lädt Broker-Verbindung, um Verbindung mit SPS herzustellen, um Variablenbaum auszulesen:
 async def get_broker_connection(connection_id: str) -> Optional[BrokerConnection]:
     async with AsyncSessionLocal() as db:
         result = await db.execute(
@@ -114,32 +80,6 @@ async def get_broker_connection(connection_id: str) -> Optional[BrokerConnection
                 logger.error(f"Fehler beim Entschlüsseln des Passworts für {connection_id}: {e}")
                 
         return connection
-
-async def save_selected_opcua_nodes(connection_id: str, nodes: list[dict]) -> int:
-    async with AsyncSessionLocal() as db:
-        try:
-            await db.execute(
-                delete(OpcuaSelectedNode).filter(OpcuaSelectedNode.connection_id == connection_id)
-            )
-            
-            count = 0
-            for item in nodes:
-                record = OpcuaSelectedNode(
-                    id=str(uuid.uuid4()),
-                    connection_id=connection_id,
-                    node_id=item["node_id"],
-                    node_name=item.get("node_name")
-                )
-                db.add(record)
-                count += 1
-                
-            await db.commit()
-            logger.info(f"{count} OPC UA Variablen für Connection ID {connection_id} in DB gespeichert.")
-            return count
-        except Exception as e:
-            await db.rollback()
-            logger.error(f"Fehler beim Speichern der OPC UA Nodes: {e}")
-            raise e
 
 # -------------------------------------------
 
@@ -174,7 +114,7 @@ async def get_active_opcua_connections_with_nodes():
 
 # -------------------------------------------
 
-# Broker-Daten und Variablen von Redis in DB:
+# Broker-Daten und Variablen von Redis in DB speichern:
 async def save_full_connection_with_nodes(broker_info: dict, nodes: list[dict]) -> int:
     encrypted_pw = broker_info.get("mqtt_password")
     if encrypted_pw and cipher_suite:
