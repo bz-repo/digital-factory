@@ -146,13 +146,34 @@ async def get_opcua_nodes(connection_id: str):
         raise HTTPException(status_code=400, detail="Diese Verbindung ist kein OPC UA Protokoll.")
 
     try:
-        async with Client(url=connection.broker_url, timeout=5) as client:
+        client = Client(url=connection.broker_url, timeout=5)
+        logger.info(f"Verbinde zu OPC UA: {connection.broker_url}")
+
+        async with client:
+            logger.info("OPC UA Verbindung erfolgreich hergestellt")
+
             objects_node = client.get_objects_node()
-            nodes_tree = await browse_opcua_nodes_recursive(objects_node, max_depth=3)
-            return {"status": "success", "connection_id": connection_id, "nodes": nodes_tree}
+
+            logger.info("Browse Objects gestartet")
+            nodes_tree = await browse_opcua_nodes_recursive(
+                objects_node,
+                max_depth=3
+            )
+
+            logger.info("OPC UA Browse erfolgreich")
+
+            return {
+                "status": "success",
+                "connection_id": connection_id,
+                "nodes": nodes_tree
+            }
+
     except Exception as e:
-        logger.error(f"OPC UA Verbindungsfehler für ID {connection_id} ({connection.broker_url}): {e}")
-        raise HTTPException(status_code=500, detail=f"Konnte keine Verbindung zum OPC UA Server herstellen: {str(e)}")
+        logger.exception(f"OPC UA Fehler für ID {connection_id} ({connection.broker_url})")
+        raise HTTPException(
+            status_code=500,
+            detail=f"OPC UA Fehler: {str(e)}"
+        )
 
 @app.post("/api/opcua-selection")
 async def save_opcua_selection(payload: OpcuaSelectionPayload):
