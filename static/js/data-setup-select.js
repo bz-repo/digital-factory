@@ -13,7 +13,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (cancelBtn) {
     cancelBtn.addEventListener('click', async () => {
-        if (!activeConnectionId) return;
+        if (!activeConnectionId) {
+          resetSetupForm();
+          return;
+        }
 
         if (confirm('Möchten Sie die Einrichtung dieser SPS wirklich abbrechen?')) {
             try {
