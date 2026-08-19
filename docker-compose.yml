@@ -78,6 +78,8 @@ services:
       - ./backend/.env
     networks:
       - df_network
+    volumes:
+      - opcua_certs:/app/certs
     depends_on:
       redis:
         condition: service_started
@@ -126,6 +128,8 @@ services:
       - ./backend/.env
     networks:
       - df_network
+    volumes:
+      - opcua_certs:/app/certs
     depends_on:
       redis:
         condition: service_started
@@ -212,4 +216,5 @@ networks:
 volumes:
   redis_data:
   postgres_data:
+  opcua_certs:
   # ollama_data: # Für spätere Ollama-Aktivierung
