@@ -7,7 +7,42 @@ document.addEventListener('DOMContentLoaded', () => {
   const saveSelectionBtn = document.getElementById('save-opcua-selection-btn');
   const selectionMsg = document.getElementById('opcua-selection-message');
 
+  const cancelBtn = document.getElementById('cancel-opcua-setup-btn');
+
   let activeConnectionId = null;
+
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', async () => {
+        if (!activeConnectionId) return;
+
+        if (confirm('Möchten Sie die Einrichtung dieser SPS wirklich abbrechen?')) {
+            try {
+                await fetch(`/api/broker-data/${activeConnectionId}`, {
+                    method: 'DELETE'
+                });
+            } catch (err) {
+                console.warn('Fehler beim Löschen des Entwurfs:', err);
+            } finally {
+                resetSetupForm();
+            }
+        }
+    });
+  }
+
+  function resetSetupForm() {
+    activeConnectionId = null;
+    opcContainer.style.display = 'none';
+    nodesTree.innerHTML = '';
+    selectionMsg.textContent = '';
+    
+    const urlInput = document.getElementById('broker-url');
+    const nameInput = document.getElementById('broker-name');
+    const msgBox = document.getElementById('message-box');
+    
+    if(urlInput) urlInput.value = '';
+    if(nameInput) nameInput.value = '';
+    if(msgBox) msgBox.textContent = '';
+  }
 
   window.addEventListener('brokerSaved', (e) => {
     const { connectionId, name, protocol } = e.detail;

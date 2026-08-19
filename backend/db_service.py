@@ -171,3 +171,45 @@ async def get_active_opcua_connections_with_nodes():
             })
             
         return list(connections_dict.values())
+
+# -------------------------------------------
+
+# Broker-Daten und Variablen von Redis in DB:
+async def save_full_connection_with_nodes(broker_info: dict, nodes: list[dict]) -> int:
+    encrypted_pw = broker_info.get("mqtt_password")
+    if encrypted_pw and cipher_suite:
+        encrypted_pw = cipher_suite.encrypt(encrypted_pw.encode()).decode()
+
+    async with AsyncSessionLocal() as db:
+        try:
+            conn = BrokerConnection(
+                id=broker_info["connection_id"],
+                name=broker_info["broker_name"],
+                broker_url=broker_info["broker_url"],
+                protocol=broker_info["protocol"],
+                mqtt_topic=broker_info.get("mqtt_topic"),
+                mqtt_username=broker_info.get("mqtt_username"),
+                mqtt_password=encrypted_pw,
+                is_active=True,
+                status="configured"
+            )
+            db.add(conn)
+
+            count = 0
+            for item in nodes:
+                record = OpcuaSelectedNode(
+                    id=str(uuid.uuid4()),
+                    connection_id=broker_info["connection_id"],
+                    node_id=item["node_id"],
+                    node_name=item.get("node_name")
+                )
+                db.add(record)
+                count += 1
+
+            await db.commit()
+            logger.info(f"Verbindung '{conn.name}' mit {count} Variablen erfolgreich in PostgreSQL gespeichert.")
+            return count
+        except Exception as e:
+            await db.rollback()
+            logger.error(f"Fehler beim Speichern der Verbindung inkl. Nodes: {e}")
+            raise e

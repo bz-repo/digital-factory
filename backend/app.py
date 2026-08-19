@@ -1,5 +1,6 @@
 import os
 import uuid
+import json
 from typing import Optional
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -112,20 +113,14 @@ async def receive_broker_data(payload: BrokerPayload):
         f"Protokoll: '{payload.protocol}'"
     )
 
-    if os.getenv("db_active") == "true":
-        try:
-            await db_service.save_broker_connection(
-                connection_id=connection_id,
-                name=payload.broker_name,
-                broker_url=payload.broker_url,
-                protocol=payload.protocol,
-                mqtt_topic=payload.mqtt_topic,
-                mqtt_username=payload.mqtt_username,
-                mqtt_password=payload.mqtt_password
-            )
-        except Exception as e:
-            logger.error(f"Fehler beim Speichern in DB: {e}")
-            raise HTTPException(status_code=500, detail="Fehler beim Speichern in der Datenbank.")
+    temp_data = payload.model_dump()
+    temp_data["connection_id"] = connection_id
+
+    await redis_client.setex(
+        f"temp_broker:{connection_id}", 
+        1800, 
+        json.dumps(temp_data)
+    )
 
     return {
         "status": "success",
@@ -133,74 +128,84 @@ async def receive_broker_data(payload: BrokerPayload):
         "name": payload.broker_name,
         "url": payload.broker_url,
         "protocol": payload.protocol,
-        "message": "Konfiguration erfolgreich gespeichert."
+        "message": "Konfiguration temporär erfasst (gültig für 30 Minuten)."
     }
 
 @app.get("/api/opcua-nodes/{connection_id}")
 async def get_opcua_nodes(connection_id: str):
-    connection = await db_service.get_broker_connection(connection_id)
-    if not connection:
-        raise HTTPException(status_code=404, detail="Verbindung nicht in der Datenbank gefunden.")
+    raw_data = await redis_client.get(f"temp_broker:{connection_id}")
+    
+    if raw_data:
+        conn_data = json.loads(raw_data)
+        broker_url = conn_data["broker_url"]
+        protocol = conn_data["protocol"]
+        username = conn_data.get("mqtt_username")
+        password = conn_data.get("mqtt_password")
+    else:
+        connection = await db_service.get_broker_connection(connection_id)
+        if not connection:
+            raise HTTPException(status_code=404, detail="Verbindung oder Entwurf nicht gefunden (evtl. abgelaufen).")
 
-    if connection.protocol != "OPCUA":
+        broker_url = connection.broker_url
+        protocol = connection.protocol
+        username = connection.mqtt_username
+        password = connection.mqtt_password
+
+    if protocol != "OPCUA":
         raise HTTPException(status_code=400, detail="Diese Verbindung ist kein OPC UA Protokoll.")
 
     try:
-        logger.info(f"Starte sicheren OPC UA Verbindungsaufbau: {connection.broker_url}")
-
-        client = await get_secure_opcua_client(
-            url=connection.broker_url,
-            user=connection.mqtt_username,
-            password=connection.mqtt_password
-        )
+        logger.info(f"Starte sicheren OPC UA Verbindungsaufbau: {broker_url}")
+        client = await get_secure_opcua_client(url=broker_url, user=username, password=password)
 
         try:
             objects_node = client.get_objects_node()
-
             logger.info("Browse Objects gestartet")
-            nodes_tree = await browse_opcua_nodes_recursive(
-                objects_node,
-                max_depth=3
-            )
-
+            nodes_tree = await browse_opcua_nodes_recursive(objects_node, max_depth=3)
             logger.info("OPC UA Browse erfolgreich")
 
-            return {
-                "status": "success",
-                "connection_id": connection_id,
-                "nodes": nodes_tree
-            }
+            return {"status": "success", "connection_id": connection_id, "nodes": nodes_tree}
         finally:
             await client.disconnect()
-
     except Exception as e:
-        logger.exception(f"OPC UA Fehler für ID {connection_id} ({connection.broker_url})")
-        raise HTTPException(
-            status_code=500,
-            detail=f"OPC UA Fehler: {str(e)}"
-        )
+        logger.exception(f"OPC UA Fehler für ID {connection_id} ({broker_url})")
+        raise HTTPException(status_code=500, detail=f"OPC UA Fehler: {str(e)}")
 
 @app.post("/api/opcua-selection")
 async def save_opcua_selection(payload: OpcuaSelectionPayload):
+    raw_data = await redis_client.get(f"temp_broker:{payload.connection_id}")
+    
+    if not raw_data:
+        raise HTTPException(status_code=400, detail="Sitzung abgelaufen oder ungültig. Bitte richten Sie die Maschine neu ein.")
+    
+    broker_info = json.loads(raw_data)
+
     if os.getenv("db_active") == "true":
         try:
-            saved_count = await db_service.save_selected_opcua_nodes(
-                connection_id=payload.connection_id,
+            saved_count = await db_service.save_full_connection_with_nodes(
+                broker_info=broker_info,
                 nodes=[node.model_dump() for node in payload.selected_nodes]
             )
+            
+            await redis_client.delete(f"temp_broker:{payload.connection_id}")
             
             await redis_client.publish("opcua_config_reload", "reload")
             
             return {
                 "status": "success",
-                "message": "Ausgewählte Variablen erfolgreich gespeichert",
+                "message": "SPS-Verbindung und Variablen erfolgreich eingerichtet!",
                 "saved_count": saved_count
             }
         except Exception as e:
-            logger.error(f"Fehler beim Speichern der OPC UA Auswahl: {e}")
-            raise HTTPException(status_code=500, detail="Fehler beim Speichern der Variablenauswahl.")
+            logger.error(f"Fehler beim finalen Speichern: {e}")
+            raise HTTPException(status_code=500, detail="Fehler beim Speichern in der Datenbank.")
 
     return {"status": "success", "message": "Debug-Modus: Auswahl empfangen", "saved_count": len(payload.selected_nodes)}
+
+@app.delete("/api/broker-data/{connection_id}")
+async def cancel_broker_setup(connection_id: str):
+    await redis_client.delete(f"temp_broker:{connection_id}")
+    return {"status": "success", "message": "Einrichtung abgebrochen."}
 
 @app.get("/api/active-connections")
 async def get_active_connections():
