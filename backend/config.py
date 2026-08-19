@@ -28,7 +28,7 @@ logger = get_logger(__name__)
 from langchain_ollama import OllamaLLM
 
 llm = OllamaLLM(
-    base_url=os.getenv("OLLAMA_HOST", "http://localhost:11434"),
+    base_url=os.getenv("OLLAMA_HOST", "http://ollama:11434"),
     model=os.getenv("OLLAMA_MODEL", "llama3")
 )
 
@@ -39,7 +39,7 @@ llm = OllamaLLM(
 from langchain_ollama import ChatOllama
 
 chat_llm = ChatOllama(
-    base_url="http://localhost:11434",
+    base_url="http://ollama:11434",
     model="llama3"
 )
 response = chat_llm.invoke("Hallo!")  # Gibt ein AIMessage-Objekt zurück (response.content für den Text)
@@ -53,8 +53,8 @@ from celery import Celery
 # Celery Setup (Broker & Backend in DB 0):
 celery_app = Celery(
     "app_tasks",
-    broker=os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0"),
-    backend=os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/0")
+    broker=os.getenv("CELERY_BROKER_URL", "redis://redis:6379/1"),
+    backend=os.getenv("CELERY_RESULT_BACKEND", "redis://redis:6379/1")
 )
 
 celery_app.conf.update(
@@ -84,11 +84,11 @@ def process_ollama(session_id: str, prompt: str):
     return response
 """
 
-# Celery für Chat-Historie:
+# Redis für Chat-Historie:
 from langchain_community.chat_message_histories import RedisChatMessageHistory
 
 def get_chat_history(session_id: str):
-    redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0").rsplit('/', 1)[0] + "/1"
+    redis_url = os.getenv("REDIS_URL_CHAT", "redis://redis:6379/2")
     
     return RedisChatMessageHistory(
         session_id=session_id,
@@ -117,7 +117,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, Asyn
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql+asyncpg://df_user:Your_Secure_Password@localhost:5432/digital_factory"
+    "postgresql+asyncpg://df_user:Your_Secure_Password@db:5432/digital_factory"
 )
 
 async_engine = create_async_engine(DATABASE_URL, echo=True)

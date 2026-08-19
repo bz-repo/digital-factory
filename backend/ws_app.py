@@ -7,7 +7,7 @@ from config import get_logger, test_connection, async_engine
 
 logger = get_logger(__name__)
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
+REDIS_URL = os.getenv("REDIS_URL_LIVE", "redis://redis:6379/3")
 redis_client: aioredis.Redis = None
 
 @asynccontextmanager

@@ -12,7 +12,7 @@ from data_setup import get_secure_opcua_client
 load_dotenv()
 logger = get_logger(__name__)
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+REDIS_URL = os.getenv("REDIS_URL_LIVE", "redis://redis:6379/3")
 
 class OPCUASubscriptionHandler:
     """Empfängt Live-Wertänderungen von OPC UA und pusht sie nach Redis."""
