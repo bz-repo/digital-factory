@@ -75,7 +75,7 @@ db_active=true
 LOG_LEVEL=INFO (not used yet)
 
 # ==========================================
-# Gunicorn
+# GUNICORN
 # ==========================================
 # Adjust to server ressources!
 GUNICORN_WORKERS=2
@@ -83,14 +83,20 @@ GUNICORN_THREADS=2
 GUNICORN_TIMEOUT=120
 
 # ==========================================
-# Security
+# SECURITY
 # ==========================================
 # Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 SECRET_ENCRYPTION_KEY=Your_Generated_32_Byte_Base64_Key
 
+# ==========================================
+# OPC UA CERTIFICATES
+# ==========================================
+OPCUA_CERT_PATH=/app/certs/backend_cert.pem
+OPCUA_KEY_PATH=/app/certs/backend_key.pem
+OPCUA_APP_URI=urn:python:backend:client
 
 # ==========================================
-# POSTGRESQL DATENBANK
+# POSTGRESQL DATABASE
 # ==========================================
 POSTGRES_USER=df_user
 POSTGRES_PASSWORD=Your_Secure_Password

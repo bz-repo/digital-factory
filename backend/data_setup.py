@@ -1,3 +1,4 @@
+import os
 import asyncio
 import datetime
 from pathlib import Path
@@ -8,17 +9,27 @@ from cryptography import x509
 from cryptography.x509.oid import NameOID
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from dotenv import load_dotenv
 
 from config import get_logger
 
+load_dotenv()
+
 logger = get_logger(__name__)
+
+CERT_FILE = Path(os.getenv("OPCUA_CERT_PATH", "/app/certs/backend_cert.pem"))
+KEY_FILE = Path(os.getenv("OPCUA_KEY_PATH", "/app/certs/backend_key.pem"))
+APP_URI = os.getenv("OPCUA_APP_URI", "urn:python:backend:client")
 
 # --------------------------------------------------------------------------
 
 # Zertifikate generieren:
-def generate_self_signed_cert(cert_path: Path, key_path: Path, application_uri: str):
+def generate_self_signed_cert(cert_path: Path = CERT_FILE, key_path: Path = KEY_FILE, application_uri: str = APP_URI):
+    cert_path.parent.mkdir(parents=True, exist_ok=True)
+    key_path.parent.mkdir(parents=True, exist_ok=True)
+
     if cert_path.exists() and key_path.exists():
-        logger.info("Bestehende Zertifikate gefunden. Generierung wird übersprungen.")
+        logger.info(f"Bestehende Zertifikate unter {cert_path} gefunden. Generierung wird übersprungen.")
         return
 
     logger.info("Keine Zertifikate gefunden. Generiere neues RSA-Schlüsselpaar...")
@@ -60,16 +71,12 @@ def generate_self_signed_cert(cert_path: Path, key_path: Path, application_uri: 
     )
 
     cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-    logger.info(f"Zertifikate erfolgreich erstellt: {cert_path.name}, {key_path.name}")
+    logger.info(f"Zertifikate erfolgreich erstellt: {cert_path}, {key_path}")
 
 # --------------------------------------------------------------------------
 
 # Polling und Verbindungsaufbau:
 async def get_secure_opcua_client(url: str, user: str = None, password: str = None, poll_interval: int = 5) -> Client:
-    CERT_FILE = Path("backend_cert.pem")
-    KEY_FILE = Path("backend_key.pem")
-    APP_URI = "urn:python:backend:client"
-
     generate_self_signed_cert(CERT_FILE, KEY_FILE, APP_URI)
 
     client = Client(url=url)

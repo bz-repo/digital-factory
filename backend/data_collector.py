@@ -3,11 +3,11 @@ import json
 import os
 from datetime import datetime, timezone
 import redis.asyncio as aioredis
-from asyncua import Client
 from dotenv import load_dotenv
 
 from config import get_logger
 import db_service
+from data_setup import get_secure_opcua_client
 
 load_dotenv()
 logger = get_logger(__name__)
@@ -59,36 +59,51 @@ class OPCUAManager:
         connection_id = conn_data["connection_id"]
         url = conn_data["broker_url"]
         nodes = conn_data["nodes"]
+        user = conn_data.get("mqtt_username")
+        password = conn_data.get("mqtt_password")
 
         while True:
-            logger.info(f"Verbinde mit OPC UA Server '{conn_data['name']}' ({url})...")
+            logger.info(f"Verbinde sicher mit OPC UA Server '{conn_data['name']}' ({url})...")
+            client = None
             
             try:
-                async with Client(url=url, timeout=10) as client:
-                    handler = OPCUASubscriptionHandler(connection_id, self.redis)
-                    subscription = await client.create_subscription(500, handler)
-                    
-                    node_objects = []
-                    for node_info in nodes:
-                        try:
-                            node_obj = client.get_node(node_info["node_id"])
-                            node_objects.append(node_obj)
-                        except Exception as e:
-                            logger.error(f"Knoten {node_info['node_id']} konnte nicht aufgelöst werden: {e}")
+                client = await get_secure_opcua_client(
+                    url=url, 
+                    user=user, 
+                    password=password
+                )
+                
+                handler = OPCUASubscriptionHandler(connection_id, self.redis)
+                subscription = await client.create_subscription(500, handler)
+                
+                node_objects = []
+                for node_info in nodes:
+                    try:
+                        node_obj = client.get_node(node_info["node_id"])
+                        node_objects.append(node_obj)
+                    except Exception as e:
+                        logger.error(f"Knoten {node_info['node_id']} konnte nicht aufgelöst werden: {e}")
 
-                    if node_objects:
-                        await subscription.subscribe_data_change(node_objects)
-                        logger.info(f"✅ {len(node_objects)} Variablen abonniert für '{conn_data['name']}'")
-                        
-                        while True:
-                            await asyncio.sleep(1)
+                if node_objects:
+                    await subscription.subscribe_data_change(node_objects)
+                    logger.info(f"✅ {len(node_objects)} Variablen abonniert für '{conn_data['name']}'")
+                    
+                    while True:
+                        await asyncio.sleep(1)
 
             except asyncio.CancelledError:
                 logger.info(f"Überwachung für '{conn_data['name']}' gestoppt.")
+                if client:
+                    await client.disconnect()
                 break
                 
             except Exception as e:
                 logger.error(f"Verbindungsfehler bei '{conn_data['name']}': {e}. Reconnect in 10 Sek...")
+                if client:
+                    try:
+                        await client.disconnect()
+                    except Exception:
+                        pass
                 await asyncio.sleep(10)
 
     async def stop_all(self):
