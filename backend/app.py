@@ -12,7 +12,7 @@ import redis.asyncio as aioredis
 
 from config import get_logger, test_connection, async_engine
 import db_service
-from data_setup import browse_opcua_nodes_recursive
+from data_setup import browse_opcua_nodes_recursive, get_secure_opcua_client
 
 from dotenv import load_dotenv
 
@@ -146,12 +146,15 @@ async def get_opcua_nodes(connection_id: str):
         raise HTTPException(status_code=400, detail="Diese Verbindung ist kein OPC UA Protokoll.")
 
     try:
-        client = Client(url=connection.broker_url, timeout=5)
-        logger.info(f"Verbinde zu OPC UA: {connection.broker_url}")
+        logger.info(f"Starte sicheren OPC UA Verbindungsaufbau: {connection.broker_url}")
 
-        async with client:
-            logger.info("OPC UA Verbindung erfolgreich hergestellt")
+        client = await get_secure_opcua_client(
+            url=connection.broker_url,
+            user=connection.mqtt_username,
+            password=connection.mqtt_password
+        )
 
+        try:
             objects_node = client.get_objects_node()
 
             logger.info("Browse Objects gestartet")
@@ -167,6 +170,8 @@ async def get_opcua_nodes(connection_id: str):
                 "connection_id": connection_id,
                 "nodes": nodes_tree
             }
+        finally:
+            await client.disconnect()
 
     except Exception as e:
         logger.exception(f"OPC UA Fehler für ID {connection_id} ({connection.broker_url})")
