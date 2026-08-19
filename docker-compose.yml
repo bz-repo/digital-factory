@@ -82,7 +82,7 @@ services:
       - opcua_certs:/app/certs
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
       db:
         condition: service_healthy
       db-init:
@@ -109,7 +109,7 @@ services:
       - df_network
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
       db:
         condition: service_healthy
       db-init:
@@ -132,7 +132,7 @@ services:
       - opcua_certs:/app/certs
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
       db:
         condition: service_healthy
       db-init:
@@ -148,6 +148,11 @@ services:
       - df_network
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
     restart: always
 
   # --- POSTGRESQL DATENBANK ---

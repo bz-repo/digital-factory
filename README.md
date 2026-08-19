@@ -65,7 +65,7 @@ Pre-setup of asynchronous task management for future functions. LLM interface im
 └── TO-DO.md
 ```
 
-## .env example
+## .env variables
 ```
 # ==========================================
 # APP CONFIGURATION
@@ -107,17 +107,19 @@ POSTGRES_PORT=5432
 DATABASE_URL=postgresql+asyncpg://df_user:Your_Secure_Password@db:5432/digital_factory
 
 # ==========================================
-# REDIS CACHE & MESSSAGE BROKER
+# REDIS
 # ==========================================
 REDIS_HOST=redis
 REDIS_PORT=6379
 REDIS_URL=redis://redis:6379/0
+REDIS_URL_CHAT=redis://redis:6379/2
+REDIS_URL_LIVE=redis://redis:6379/3
 
 # ==========================================
 # CELERY WORKER
 # ==========================================
-CELERY_BROKER_URL=redis://redis:6379/0
-CELERY_RESULT_BACKEND=redis://redis:6379/0
+CELERY_BROKER_URL=redis://redis:6379/1
+CELERY_RESULT_BACKEND=redis://redis:6379/1
 
 # ==========================================
 # OLLAMA LLM SERVER
