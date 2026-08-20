@@ -14,7 +14,7 @@ import redis.asyncio as aioredis
 
 from config import get_logger, test_connection, async_engine
 import db_service
-from data_setup import browse_opcua_nodes_recursive, get_secure_opcua_client, CERT_FILE, generate_user_cert, get_user_certificate_paths
+from data_setup import browse_opcua_nodes_recursive, get_secure_opcua_client, CERT_FILE, KEY_FILE, generate_user_cert, get_user_certificate_paths, generate_self_signed_cert
 
 from dotenv import load_dotenv
 
@@ -28,6 +28,8 @@ redis_client: aioredis.Redis = None
 
 async def lifespan(app: FastAPI):
     global redis_client
+    
+    generate_self_signed_cert(CERT_FILE, KEY_FILE)
     
     redis_client = aioredis.from_url(REDIS_URL, decode_responses=True)
     logger.info("Redis verbindung aufgebaut.")
@@ -146,6 +148,7 @@ async def receive_broker_data(payload: BrokerPayload):
         "name": payload.broker_name,
         "url": payload.broker_url,
         "protocol": payload.protocol,
+        "auth_mode": payload.auth_mode,
         "user_certificate_available": user_certificate_available,
         "message": "Konfiguration temporär erfasst (gültig für 30 Minuten)."
     }
@@ -270,15 +273,16 @@ async def save_opcua_selection(payload: OpcuaSelectionPayload):
 
 @app.delete("/api/broker-data/{connection_id}")
 async def cancel_broker_setup(connection_id: str):
-    await redis_client.delete(f"temp_broker:{connection_id}")
-    
-    cert_path, key_path = get_user_certificate_paths(connection_id)
-    if cert_path.exists():
-        cert_path.unlink()
-    if key_path.exists():
-        key_path.unlink()
+    raw_data = await redis_client.get(f"temp_broker:{connection_id}")
+    if raw_data:
+        config = json.loads(raw_data)
+        if config.get("protocol") == "OPCUA" and config.get("auth_mode") == "certificate":
+            cert_path, key_path = get_user_certificate_paths(connection_id)
+            if cert_path.exists(): cert_path.unlink()
+            if key_path.exists(): key_path.unlink()
+        await redis_client.delete(f"temp_broker:{connection_id}")
         
-    return {"status": "success", "message": "Einrichtung abgebrochen und temporäre Zertifikate gelöscht."}
+    return {"status": "success", "message": "Einrichtung abgebrochen."}
 
 @app.get("/api/active-connections")
 async def get_active_connections():
