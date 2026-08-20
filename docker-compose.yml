@@ -19,6 +19,13 @@
 #    sudo chmod -R 755 ./static
 # ==============================================================================
 
+x-logging: &default-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
 services:
   # --- NGINX (Reverse Proxy & Frontend Einstiegspunkt) ---
   nginx:
@@ -42,6 +49,7 @@ services:
       websocket:
         condition: service_started
     restart: always
+    <<: *default-logging
 
   # --- DB INITIALISIERUNG (Einmaliger Start) ---
   db-init:
@@ -59,6 +67,7 @@ services:
       db:
         condition: service_healthy
     restart: "no"
+    <<: *default-logging
 
   # --- FASTAPI WEB APP (Hauptanwendung) ---
   web:
@@ -94,6 +103,7 @@ services:
       retries: 3
       start_period: 5s
     restart: always
+    <<: *default-logging
 
   # --- FASTAPI WEBSOCKET SERVICE ---
   websocket:
@@ -115,6 +125,7 @@ services:
       db-init:
         condition: service_completed_successfully
     restart: always
+    <<: *default-logging
 
   # --- OPC UA DATA COLLECTOR WORKER ---
   opcua-worker:
@@ -138,6 +149,7 @@ services:
       db-init:
         condition: service_completed_successfully
     restart: always
+    <<: *default-logging
 
   # --- REDIS (Cache & Pub/Sub Broker) ---
   redis:
@@ -154,6 +166,7 @@ services:
       timeout: 3s
       retries: 5
     restart: always
+    <<: *default-logging
 
   # --- POSTGRESQL DATENBANK ---
   db:
@@ -171,6 +184,7 @@ services:
       timeout: 5s
       retries: 5
     restart: always
+    <<: *default-logging
 
   # ==============================================================================
   # ZUKÜNFTIGE SERVICES 
@@ -199,6 +213,7 @@ services:
   #     - redis
   #     - db
   #   restart: always
+  #   <<: *default-logging
 
   # --- CELERY WORKER 2: Ollama LLM Tasks ---
   # worker_ollama:
@@ -213,6 +228,7 @@ services:
   #     - redis
   #     - ollama
   #   restart: always
+  #   <<: *default-logging
 
 networks:
   df_network:
