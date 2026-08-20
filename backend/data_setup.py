@@ -75,11 +75,11 @@ def generate_self_signed_cert(cert_path: Path = CERT_FILE, key_path: Path = KEY_
 
 # --------------------------------------------------------------------------
 
-# Polling und Verbindungsaufbau:
-async def get_secure_opcua_client(url: str, user: str = None, password: str = None, poll_interval: int = 5) -> Client:
+# Verbindungsaufbau:
+async def get_secure_opcua_client(url: str, user: str = None, password: str = None, timeout: int = 5) -> Client:
     generate_self_signed_cert(CERT_FILE, KEY_FILE, APP_URI)
 
-    client = Client(url=url)
+    client = Client(url=url, timeout=timeout)
     
     await client.set_security(
         SecurityPolicyBasic256Sha256,
@@ -92,36 +92,24 @@ async def get_secure_opcua_client(url: str, user: str = None, password: str = No
         client.set_user(user)
         client.set_password(password)
 
-    first_attempt = True
+    try:
+        logger.info(f"Verbinde mit OPC UA Server: {url}")
+        await client.connect()
+        logger.info("VERBINDUNG ERFOLGREICH!")
+        return client
 
-    while True:
-        try:
-            if first_attempt:
-                logger.info(f"Sende Erst-Anfrage an {url}. Zertifikat wird übertragen...")
-            else:
-                logger.debug("Prüfe erneut, ob das Zertifikat freigegeben wurde...")
+    except ua.UaStatusCodeError as e:
+        logger.warning(f"OPC UA Status Fehler: {e}")
+        if "BadSecurityChecksFailed" in str(e) or "BadCertificateUntrusted" in str(e):
+            raise RuntimeError("Zertifikat nicht vertrauenswürdig. Bitte Zertifikat in CODESYS/SPS freigeben.") from e
+        raise RuntimeError(f"OPC UA Server lehnte Verbindung ab: {e}") from e
 
-            await client.connect()
-            logger.info("VERBINDUNG ERFOLGREICH! Das Zertifikat wurde in CODESYS akzeptiert.")
-            
-            return client
+    except asyncio.TimeoutError as e:
+        raise RuntimeError(f"Zeitüberschreitung beim Verbindungsaufbau zu {url}") from e
 
-        except ua.UaStatusCodeError as e:
-            if first_attempt:
-                logger.warning("------------------------------------------------------------------")
-                logger.warning("Zertifikat wurde von CODESYS abgelehnt (Noch nicht vertrauenswürdig).")
-                logger.warning("BITTE JETZT IN CODESYS FREIGEBEN:")
-                logger.warning("1. Öffne CODESYS -> Gerät -> Sicherheitskonfiguration -> Zertifikate")
-                logger.warning("2. Ziehe das Zertifikat aus 'Quarantäne' nach 'Vertrauenswürdige Zertifikate'")
-                logger.warning("------------------------------------------------------------------")
-                first_attempt = False
-
-            logger.info(f"Warte auf Freigabe... Nächster Versuch in {poll_interval} Sekunden.")
-            await asyncio.sleep(poll_interval)
-
-        except Exception as e:
-            logger.error(f"Unerwarteter Verbindungsfehler: {e}. Erneuter Versuch in {poll_interval}s...")
-            await asyncio.sleep(poll_interval)
+    except Exception as e:
+        error_detail = str(e) if str(e).strip() else repr(e)
+        raise RuntimeError(f"Verbindungsfehler: {error_detail}") from e
 
 # --------------------------------------------------------------------------
 

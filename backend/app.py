@@ -135,41 +135,42 @@ async def receive_broker_data(payload: BrokerPayload):
 async def get_opcua_nodes(connection_id: str):
     raw_data = await redis_client.get(f"temp_broker:{connection_id}")
     
-    if raw_data:
-        conn_data = json.loads(raw_data)
-        broker_url = conn_data["broker_url"]
-        protocol = conn_data["protocol"]
-        username = conn_data.get("mqtt_username")
-        password = conn_data.get("mqtt_password")
-    else:
-        connection = await db_service.get_broker_connection(connection_id)
-        if not connection:
-            raise HTTPException(status_code=404, detail="Verbindung oder Entwurf nicht gefunden (evtl. abgelaufen).")
+    if not raw_data:
+        raise HTTPException(status_code=404, detail="Verbindung nicht gefunden oder abgelaufen.")
 
-        broker_url = connection.broker_url
-        protocol = connection.protocol
-        username = connection.mqtt_username
-        password = connection.mqtt_password
+    conn_data = json.loads(raw_data)
+    broker_url = conn_data["broker_url"]
+    protocol = conn_data["protocol"]
+    username = conn_data.get("mqtt_username")
+    password = conn_data.get("mqtt_password")
 
     if protocol != "OPCUA":
-        raise HTTPException(status_code=400, detail="Diese Verbindung ist kein OPC UA Protokoll.")
+        raise HTTPException(status_code=400, detail="Diese Verbindung nutzt kein OPC UA Protokoll.")
 
+    client = None
     try:
-        logger.info(f"Starte sicheren OPC UA Verbindungsaufbau: {broker_url}")
-        client = await get_secure_opcua_client(url=broker_url, user=username, password=password)
+        client = await get_secure_opcua_client(url=broker_url, user=username, password=password, timeout=5)
 
-        try:
-            objects_node = client.get_objects_node()
-            logger.info("Browse Objects gestartet")
-            nodes_tree = await browse_opcua_nodes_recursive(objects_node, max_depth=3)
-            logger.info("OPC UA Browse erfolgreich")
+        objects_node = client.get_objects_node()
+        nodes_tree = await browse_opcua_nodes_recursive(objects_node, max_depth=3)
 
-            return {"status": "success", "connection_id": connection_id, "nodes": nodes_tree}
-        finally:
-            await client.disconnect()
+        return {"status": "success", "connection_id": connection_id, "nodes": nodes_tree}
+
+    except RuntimeError as e:
+        logger.error(f"OPC UA Fehler für {connection_id}: {e}")
+        raise HTTPException(status_code=400, detail=str(e))
+
     except Exception as e:
-        logger.exception(f"OPC UA Fehler für ID {connection_id} ({broker_url})")
-        raise HTTPException(status_code=500, detail=f"OPC UA Fehler: {str(e)}")
+        logger.exception(f"Unerwarteter Fehler für ID {connection_id}")
+        msg = str(e) if str(e).strip() else f"Systemfehler: {type(e).__name__}"
+        raise HTTPException(status_code=500, detail=f"OPC UA Fehler: {msg}")
+
+    finally:
+        if client:
+            try:
+                await client.disconnect()
+            except Exception:
+                pass
 
 @app.post("/api/opcua-selection")
 async def save_opcua_selection(payload: OpcuaSelectionPayload):
