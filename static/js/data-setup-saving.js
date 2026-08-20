@@ -30,7 +30,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  sendBtn.addEventListener('click', async () => {
+  const form = document.getElementById('broker-form');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
     const urlValue = urlInput.value.trim();
     const nameValue = nameInput.value.trim();
     const protocol = detectProtocol(urlValue);
