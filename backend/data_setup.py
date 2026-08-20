@@ -20,10 +20,67 @@ logger = get_logger(__name__)
 CERT_FILE = Path(os.getenv("OPCUA_CERT_PATH", "/app/certs/backend_cert.pem"))
 KEY_FILE = Path(os.getenv("OPCUA_KEY_PATH", "/app/certs/backend_key.pem"))
 APP_URI = os.getenv("OPCUA_APP_URI", "urn:python:backend:client")
+CERTS_DIR = Path(os.getenv("OPCUA_CERTS_DIR", "/app/certs"))
 
 # --------------------------------------------------------------------------
 
-# Zertifikate generieren:
+# Zertifikate erstellen und verwalten für einzelne SPS-Verbindungen:
+def get_user_certificate_paths(connection_id: str) -> tuple[Path, Path]:
+    return (
+        CERTS_DIR / f"user_{connection_id}_cert.pem",
+        CERTS_DIR / f"user_{connection_id}_key.pem"
+    )
+
+def generate_user_cert(connection_id: str) -> tuple[Path, Path]:
+    cert_path, key_path = get_user_certificate_paths(connection_id)
+    
+    if cert_path.exists() and key_path.exists():
+        return cert_path, key_path
+        
+    if cert_path.exists() or key_path.exists():
+        logger.error(f"Inkonsistentes User-Zertifikatspaar für {connection_id}. Kontrollierte Neuerstellung.")
+        if cert_path.exists(): cert_path.unlink()
+        if key_path.exists(): key_path.unlink()
+
+    CERTS_DIR.mkdir(parents=True, exist_ok=True)
+    
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    subject = issuer = x509.Name([
+        x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Backend User Auth"),
+        x509.NameAttribute(NameOID.COMMON_NAME, f"UserIdentity_{connection_id}")
+    ])
+
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(subject)
+        .issuer_name(issuer)
+        .public_key(private_key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
+        .not_valid_after(datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=3650))
+        .add_extension(
+            x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH]),
+            critical=False,
+        )
+        .sign(private_key, hashes.SHA256())
+    )
+
+    key_path.write_bytes(
+        private_key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.TraditionalOpenSSL,
+            encryption_algorithm=serialization.NoEncryption(),
+        )
+    )
+    cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    
+    logger.info(f"User-Zertifikatspaar (RSA 2048, CLIENT_AUTH) erstellt: {connection_id}")
+    return cert_path, key_path
+
+# --------------------------------------------------------------------------
+
+# Globales Anwendungszertifikat erstellen für verschlüsselte Verbindung zum OPC UA Server:
 def generate_self_signed_cert(cert_path: Path = CERT_FILE, key_path: Path = KEY_FILE, application_uri: str = APP_URI):
     cert_path.parent.mkdir(parents=True, exist_ok=True)
     key_path.parent.mkdir(parents=True, exist_ok=True)
@@ -87,8 +144,7 @@ async def get_secure_opcua_client(
     auth_mode: str = "anonymous", 
     user: str = None, 
     password: str = None, 
-    auth_cert_path: str = None, 
-    auth_key_path: str = None, 
+    connection_id: str = None, 
     security_policy: str = "Basic256Sha256", 
     timeout: int = 5
 ) -> Client:
@@ -104,13 +160,21 @@ async def get_secure_opcua_client(
             private_key=str(KEY_FILE),
             mode=ua.MessageSecurityMode.SignAndEncrypt
         )
+    elif security_policy != "None":
+        raise RuntimeError(f"Nicht unterstützte Security Policy: {security_policy}")
     
-    if auth_mode == "user_password" and user and password:
+    if auth_mode == "user_password":
+        if not user or not password:
+            raise RuntimeError("Benutzername oder Passwort für Modus user_password fehlen.")
         client.set_user(user)
         client.set_password(password)
-    elif auth_mode == "certificate" and auth_cert_path and auth_key_path:
-        client.user_certificate = auth_cert_path
-        client.user_private_key = auth_key_path
+    elif auth_mode == "certificate":
+        if not connection_id:
+            raise RuntimeError("connection_id fehlt, User-Zertifikat kann nicht zugeordnet werden.")
+        user_cert, user_key = generate_user_cert(connection_id)
+        
+        await client.load_client_certificate(str(user_cert))
+        await client.load_private_key(str(user_key))
 
     try:
         logger.info(f"Verbinde mit OPC UA Server: {url}")

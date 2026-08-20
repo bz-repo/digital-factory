@@ -16,8 +16,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const opcuaCertFields = document.getElementById('opcua-cert-auth-fields');
   const opcuaUsernameInput = document.getElementById('opcua-username');
   const opcuaPasswordInput = document.getElementById('opcua-password');
-  const opcuaCertPathInput = document.getElementById('opcua-cert-path');
-  const opcuaKeyPathInput = document.getElementById('opcua-key-path');
+  const opcuaUserCertDownloadArea = document.getElementById('opcua-user-cert-download-area');
+  const opcuaUserCertDownloadBtn = document.getElementById('opcua-user-cert-download-btn');
 
   if (opcuaAuthMode) {
     opcuaAuthMode.addEventListener('change', () => {
@@ -101,8 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
         payload.auth_username = opcuaUsernameInput.value.trim() || null;
         payload.auth_password = opcuaPasswordInput.value || null;
       } else if (authMode === 'certificate') {
-        payload.auth_cert_path = opcuaCertPathInput.value.trim() || null;
-        payload.auth_key_path = opcuaKeyPathInput.value.trim() || null;
+        payload.auth_mode = 'certificate';
       }
     }
 
@@ -132,11 +131,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (opcuaUsernameInput) opcuaUsernameInput.value = '';
       if (opcuaPasswordInput) opcuaPasswordInput.value = '';
-      if (opcuaCertPathInput) opcuaCertPathInput.value = '';
-      if (opcuaKeyPathInput) opcuaKeyPathInput.value = '';
-      if (opcuaAuthMode) opcuaAuthMode.value = 'anonymous';
-      if (opcuaUserFields) opcuaUserFields.style.display = 'none';
-      if (opcuaCertFields) opcuaCertFields.style.display = 'none';
+      
+      if (data.protocol === 'OPCUA' && data.auth_mode === 'certificate' && data.user_certificate_available === true) {
+          if (opcuaUserCertDownloadArea && opcuaUserCertDownloadBtn) {
+              opcuaUserCertDownloadBtn.href = `/api/opcua/user-certificate/${data.id}/download`;
+              opcuaUserCertDownloadArea.style.display = 'block';
+          }
+      } else {
+          if (opcuaAuthMode) opcuaAuthMode.value = 'anonymous';
+          if (opcuaUserFields) opcuaUserFields.style.display = 'none';
+          if (opcuaCertFields) opcuaCertFields.style.display = 'none';
+          if (opcuaUserCertDownloadArea) opcuaUserCertDownloadArea.style.display = 'none';
+      }
 
       window.dispatchEvent(new CustomEvent('brokerSaved', { 
         detail: { 

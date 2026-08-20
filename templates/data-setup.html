@@ -70,28 +70,27 @@
             </div>
         </div>
 
-        <div id="opcua-cert-auth-fields" style="display: none;">
-            <div class="form-group">
-                <label for="opcua-cert-path" class="form-label">Dateipfad zum User-Zertifikat (.pem):</label>
-                <input type="text" id="opcua-cert-path" name="opcua-cert-path" class="form-control" placeholder="/app/certs/user_cert.pem">
-            </div>
-            
-            <div class="form-group">
-                <label for="opcua-key-path" class="form-label">Dateipfad zum User-Schlüssel (.pem):</label>
-                <input type="password" id="opcua-key-path" name="opcua-key-path" class="form-control" placeholder="/app/certs/user_key.pem">
+        <div id="opcua-cert-auth-fields" style="display: none; background: rgba(0,0,0,0.03); padding: 15px; border-radius: 6px;">
+            <p style="margin: 0 0 8px 0; font-size: 0.95em;">
+                <strong>Hinweis zur Zertifikats-Authentifizierung:</strong><br>
+                Das Backend erzeugt automatisch ein dediziertes OPC-UA User-Zertifikat. Das öffentliche Zertifikat muss anschließend im OPC-UA-Server als vertrauenswürdige User Identity importiert werden. Der Private Key bleibt ausschließlich auf dem Backend und wird niemals heruntergeladen.
+            </p>
+            <div id="opcua-user-cert-download-area" style="display: none; margin-top: 10px;">
+                <a id="opcua-user-cert-download-btn" href="#" class="btn btn-sm btn-success">
+                    📥 Öffentliches User-Zertifikat herunterladen (.pem)
+                </a>
             </div>
         </div>
 
         <div class="cert-download-box" style="margin-top: 15px; padding: 12px; background: rgba(0,0,0,0.03); border-radius: 6px; border-left: 3px solid #0d6efd;">
             <p style="margin: 0 0 8px 0; font-size: 0.9em; color: #495057;">
-                🔐 <strong>Client-Zertifikat für Fremdsysteme (Trusted Client):</strong><br>
+                🔐 <strong>Application-/Client-Zertifikat für OPC-UA SecureChannel:</strong><br>
                 Laden Sie das Backend-Zertifikat herunter, um es in Ihrer SPS (Siemens TIA Portal, Beckhoff TwinCAT, Kepware, CODESYS) als vertrauenswürdiges Client-Zertifikat zu importieren.
             </p>
             <a href="/api/opcua/client-certificate/download" download="backend_cert.pem" class="btn btn-sm btn-outline-secondary">
-                📥 Client-Zertifikat herunterladen (.pem)
+                📥 Application-Zertifikat herunterladen (.pem)
             </a>
         </div>
-    </div>
 
     <div class="form-actions">
         <button type="submit" id="send-btn" class="btn btn-primary">Konfiguration speichern</button>
