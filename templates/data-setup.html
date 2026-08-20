@@ -38,6 +38,61 @@
         </div>
     </div>
 
+    <div id="opcua-extra-fields" class="opcua-extra-panel" style="display: none;">
+        <h3 class="panel-title">OPC UA Einstellungen</h3>
+
+        <div class="form-group">
+            <label for="opcua-security-policy" class="form-label">Transportverschlüsselung (Security Policy):</label>
+            <select id="opcua-security-policy" name="opcua-security-policy" class="form-control">
+                <option value="Basic256Sha256" selected>SignAndEncrypt (Basic256Sha256 - Standardkonform)</option>
+                <option value="None">None (Unverschlüsselt / Nur für Testzwecke)</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="opcua-auth-mode" class="form-label">Benutzer-Authentifizierungsmodus:</label>
+            <select id="opcua-auth-mode" name="opcua-auth-mode" class="form-control">
+                <option value="anonymous" selected>Anonym (Session ohne Benutzer)</option>
+                <option value="user_password">Benutzername &amp; Passwort</option>
+                <option value="certificate">Benutzer-Zertifikat (X.509 User Auth)</option>
+            </select>
+        </div>
+
+        <div id="opcua-user-auth-fields" style="display: none;">
+            <div class="form-group">
+                <label for="opcua-username" class="form-label">OPC UA Benutzername:</label>
+                <input type="text" id="opcua-username" name="opcua-username" class="form-control" placeholder="z. B. opcua_user">
+            </div>
+            
+            <div class="form-group">
+                <label for="opcua-password" class="form-label">OPC UA Passwort:</label>
+                <input type="password" id="opcua-password" name="opcua-password" class="form-control" placeholder="Passwort">
+            </div>
+        </div>
+
+        <div id="opcua-cert-auth-fields" style="display: none;">
+            <div class="form-group">
+                <label for="opcua-cert-path" class="form-label">Dateipfad zum User-Zertifikat (.pem):</label>
+                <input type="text" id="opcua-cert-path" name="opcua-cert-path" class="form-control" placeholder="/app/certs/user_cert.pem">
+            </div>
+            
+            <div class="form-group">
+                <label for="opcua-key-path" class="form-label">Dateipfad zum User-Schlüssel (.pem):</label>
+                <input type="password" id="opcua-key-path" name="opcua-key-path" class="form-control" placeholder="/app/certs/user_key.pem">
+            </div>
+        </div>
+
+        <div class="cert-download-box" style="margin-top: 15px; padding: 12px; background: rgba(0,0,0,0.03); border-radius: 6px; border-left: 3px solid #0d6efd;">
+            <p style="margin: 0 0 8px 0; font-size: 0.9em; color: #495057;">
+                🔐 <strong>Client-Zertifikat für Fremdsysteme (Trusted Client):</strong><br>
+                Laden Sie das Backend-Zertifikat herunter, um es in Ihrer SPS (Siemens TIA Portal, Beckhoff TwinCAT, Kepware, CODESYS) als vertrauenswürdiges Client-Zertifikat zu importieren.
+            </p>
+            <a href="/api/opcua/client-certificate/download" download="backend_cert.pem" class="btn btn-sm btn-outline-secondary">
+                📥 Client-Zertifikat herunterladen (.pem)
+            </a>
+        </div>
+    </div>
+
     <div class="form-actions">
         <button type="submit" id="send-btn" class="btn btn-primary">Konfiguration speichern</button>
     </div>
