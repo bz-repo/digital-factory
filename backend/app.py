@@ -5,6 +5,7 @@ from typing import Optional
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -13,7 +14,7 @@ import redis.asyncio as aioredis
 
 from config import get_logger, test_connection, async_engine
 import db_service
-from data_setup import browse_opcua_nodes_recursive, get_secure_opcua_client
+from data_setup import browse_opcua_nodes_recursive, get_secure_opcua_client, CERT_FILE
 
 from dotenv import load_dotenv
 
@@ -93,6 +94,12 @@ class BrokerPayload(BaseModel):
     mqtt_topic: Optional[str] = Field(None, description="Topic zum Abonnieren (nur bei MQTT)")
     mqtt_username: Optional[str] = Field(None, description="Benutzername für Authentifizierung")
     mqtt_password: Optional[str] = Field(None, description="Passwort für Authentifizierung")
+    auth_mode: str = Field("anonymous", description="OPC UA Authentifizierungsmodus")
+    auth_username: Optional[str] = Field(None, description="OPC UA Username")
+    auth_password: Optional[str] = Field(None, description="OPC UA Passwort")
+    auth_cert_path: Optional[str] = Field(None, description="Pfad zum OPC UA User-Zertifikat")
+    auth_key_path: Optional[str] = Field(None, description="Pfad zum OPC UA User-Key")
+    security_policy: str = Field("Basic256Sha256", description="OPC UA Security Policy")
 
 class OpcuaNodeItem(BaseModel):
     node_id: str
@@ -131,6 +138,16 @@ async def receive_broker_data(payload: BrokerPayload):
         "message": "Konfiguration temporär erfasst (gültig für 30 Minuten)."
     }
 
+@app.get("/api/opcua/client-certificate/download")
+async def download_client_certificate():
+    if not CERT_FILE.exists():
+        raise HTTPException(status_code=404, detail="Zertifikat wurde noch nicht generiert.")
+    return FileResponse(
+        path=CERT_FILE, 
+        filename="backend_cert.pem", 
+        media_type="application/x-pem-file"
+    )
+
 @app.get("/api/opcua-nodes/{connection_id}")
 async def get_opcua_nodes(connection_id: str):
     raw_data = await redis_client.get(f"temp_broker:{connection_id}")
@@ -141,15 +158,28 @@ async def get_opcua_nodes(connection_id: str):
     conn_data = json.loads(raw_data)
     broker_url = conn_data["broker_url"]
     protocol = conn_data["protocol"]
-    username = conn_data.get("mqtt_username")
-    password = conn_data.get("mqtt_password")
+    auth_mode = conn_data.get("auth_mode", "anonymous")
+    username = conn_data.get("auth_username") or conn_data.get("mqtt_username")
+    password = conn_data.get("auth_password") or conn_data.get("mqtt_password")
+    auth_cert_path = conn_data.get("auth_cert_path")
+    auth_key_path = conn_data.get("auth_key_path")
+    security_policy = conn_data.get("security_policy", "Basic256Sha256")
 
     if protocol != "OPCUA":
         raise HTTPException(status_code=400, detail="Diese Verbindung nutzt kein OPC UA Protokoll.")
 
     client = None
     try:
-        client = await get_secure_opcua_client(url=broker_url, user=username, password=password, timeout=5)
+        client = await get_secure_opcua_client(
+            url=broker_url, 
+            auth_mode=auth_mode,
+            user=username, 
+            password=password, 
+            auth_cert_path=auth_cert_path,
+            auth_key_path=auth_key_path,
+            security_policy=security_policy,
+            timeout=5
+        )
 
         objects_node = client.get_objects_node()
         nodes_tree = await browse_opcua_nodes_recursive(objects_node, max_depth=3)

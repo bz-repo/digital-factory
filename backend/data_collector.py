@@ -59,8 +59,13 @@ class OPCUAManager:
         connection_id = conn_data["connection_id"]
         url = conn_data["broker_url"]
         nodes = conn_data["nodes"]
-        user = conn_data.get("mqtt_username")
-        password = conn_data.get("mqtt_password")
+        
+        auth_mode = conn_data.get("auth_mode", "anonymous")
+        user = conn_data.get("auth_username") or conn_data.get("mqtt_username")
+        password = conn_data.get("auth_password") or conn_data.get("mqtt_password")
+        auth_cert_path = conn_data.get("auth_cert_path")
+        auth_key_path = conn_data.get("auth_key_path")
+        security_policy = conn_data.get("security_policy", "Basic256Sha256")
 
         while True:
             logger.info(f"Verbinde sicher mit OPC UA Server '{conn_data['name']}' ({url})...")
@@ -69,8 +74,12 @@ class OPCUAManager:
             try:
                 client = await get_secure_opcua_client(
                     url=url, 
+                    auth_mode=auth_mode,
                     user=user, 
-                    password=password
+                    password=password,
+                    auth_cert_path=auth_cert_path,
+                    auth_key_path=auth_key_path,
+                    security_policy=security_policy
                 )
                 
                 handler = OPCUASubscriptionHandler(connection_id, self.redis)

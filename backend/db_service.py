@@ -36,6 +36,13 @@ class BrokerConnection(Base):
     mqtt_username = Column(String, nullable=True)
     mqtt_password = Column(String, nullable=True) 
     
+    auth_mode = Column(String, nullable=False, default="anonymous")
+    auth_username = Column(String, nullable=True)
+    auth_password = Column(String, nullable=True)
+    auth_cert_path = Column(String, nullable=True)
+    auth_key_path = Column(String, nullable=True)
+    security_policy = Column(String, nullable=False, default="Basic256Sha256")
+    
     is_active = Column(Boolean, nullable=False, default=True)
     status = Column(String, nullable=False, default="configured")
     
@@ -73,12 +80,18 @@ async def get_broker_connection(connection_id: str) -> Optional[BrokerConnection
         )
         connection = result.scalars().first()
         
-        if connection and connection.mqtt_password and cipher_suite:
-            try:
-                connection.mqtt_password = cipher_suite.decrypt(connection.mqtt_password.encode()).decode()
-            except Exception as e:
-                logger.error(f"Fehler beim Entschlüsseln des Passworts für {connection_id}: {e}")
-                
+        if connection and cipher_suite:
+            if connection.mqtt_password:
+                try:
+                    connection.mqtt_password = cipher_suite.decrypt(connection.mqtt_password.encode()).decode()
+                except Exception as e:
+                    logger.error(f"Fehler beim Entschlüsseln des MQTT-Passworts für {connection_id}: {e}")
+            if connection.auth_password:
+                try:
+                    connection.auth_password = cipher_suite.decrypt(connection.auth_password.encode()).decode()
+                except Exception as e:
+                    logger.error(f"Fehler beim Entschlüsseln des Auth-Passworts für {connection_id}: {e}")
+                    
         return connection
 
 # -------------------------------------------
@@ -99,10 +112,28 @@ async def get_active_opcua_connections_with_nodes():
         connections_dict = {}
         for conn, node in result.all():
             if conn.id not in connections_dict:
+                auth_pw = conn.auth_password
+                mqtt_pw = conn.mqtt_password
+                if cipher_suite:
+                    if auth_pw:
+                        try: auth_pw = cipher_suite.decrypt(auth_pw.encode()).decode()
+                        except: pass
+                    if mqtt_pw:
+                        try: mqtt_pw = cipher_suite.decrypt(mqtt_pw.encode()).decode()
+                        except: pass
+                        
                 connections_dict[conn.id] = {
                     "connection_id": conn.id,
                     "name": conn.name,
                     "broker_url": conn.broker_url,
+                    "auth_mode": conn.auth_mode,
+                    "auth_username": conn.auth_username,
+                    "auth_password": auth_pw,
+                    "auth_cert_path": conn.auth_cert_path,
+                    "auth_key_path": conn.auth_key_path,
+                    "security_policy": conn.security_policy,
+                    "mqtt_username": conn.mqtt_username,
+                    "mqtt_password": mqtt_pw,
                     "nodes": []
                 }
             connections_dict[conn.id]["nodes"].append({
@@ -119,6 +150,10 @@ async def save_full_connection_with_nodes(broker_info: dict, nodes: list[dict]) 
     encrypted_pw = broker_info.get("mqtt_password")
     if encrypted_pw and cipher_suite:
         encrypted_pw = cipher_suite.encrypt(encrypted_pw.encode()).decode()
+        
+    encrypted_auth_pw = broker_info.get("auth_password")
+    if encrypted_auth_pw and cipher_suite:
+        encrypted_auth_pw = cipher_suite.encrypt(encrypted_auth_pw.encode()).decode()
 
     async with AsyncSessionLocal() as db:
         try:
@@ -130,6 +165,12 @@ async def save_full_connection_with_nodes(broker_info: dict, nodes: list[dict]) 
                 mqtt_topic=broker_info.get("mqtt_topic"),
                 mqtt_username=broker_info.get("mqtt_username"),
                 mqtt_password=encrypted_pw,
+                auth_mode=broker_info.get("auth_mode", "anonymous"),
+                auth_username=broker_info.get("auth_username"),
+                auth_password=encrypted_auth_pw,
+                auth_cert_path=broker_info.get("auth_cert_path"),
+                auth_key_path=broker_info.get("auth_key_path"),
+                security_policy=broker_info.get("security_policy", "Basic256Sha256"),
                 is_active=True,
                 status="configured"
             )

@@ -6,7 +6,7 @@ from pathlib import Path
 from asyncua import Client, ua
 from asyncua.crypto.security_policies import SecurityPolicyBasic256Sha256
 from cryptography import x509
-from cryptography.x509.oid import NameOID
+from cryptography.x509.oid import NameOID, ExtendedKeyUsageOID
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from dotenv import load_dotenv
@@ -54,8 +54,14 @@ def generate_self_signed_cert(cert_path: Path = CERT_FILE, key_path: Path = KEY_
         .not_valid_after(datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=3650))
         .add_extension(
             x509.SubjectAlternativeName([
-                x509.UniformResourceIdentifier(application_uri),
-                x509.DNSName("localhost")
+                x509.UniformResourceIdentifier(application_uri)
+            ]),
+            critical=False,
+        )
+        .add_extension(
+            x509.ExtendedKeyUsage([
+                ExtendedKeyUsageOID.CLIENT_AUTH,
+                ExtendedKeyUsageOID.SERVER_AUTH
             ]),
             critical=False,
         )
@@ -76,21 +82,35 @@ def generate_self_signed_cert(cert_path: Path = CERT_FILE, key_path: Path = KEY_
 # --------------------------------------------------------------------------
 
 # Verbindungsaufbau:
-async def get_secure_opcua_client(url: str, user: str = None, password: str = None, timeout: int = 5) -> Client:
+async def get_secure_opcua_client(
+    url: str, 
+    auth_mode: str = "anonymous", 
+    user: str = None, 
+    password: str = None, 
+    auth_cert_path: str = None, 
+    auth_key_path: str = None, 
+    security_policy: str = "Basic256Sha256", 
+    timeout: int = 5
+) -> Client:
     generate_self_signed_cert(CERT_FILE, KEY_FILE, APP_URI)
 
     client = Client(url=url, timeout=timeout)
+    client.application_uri = APP_URI
     
-    await client.set_security(
-        SecurityPolicyBasic256Sha256,
-        certificate=str(CERT_FILE),
-        private_key=str(KEY_FILE),
-        mode=ua.MessageSecurityMode.SignAndEncrypt
-    )
+    if security_policy == "Basic256Sha256":
+        await client.set_security(
+            SecurityPolicyBasic256Sha256,
+            certificate=str(CERT_FILE),
+            private_key=str(KEY_FILE),
+            mode=ua.MessageSecurityMode.SignAndEncrypt
+        )
     
-    if user and password:
+    if auth_mode == "user_password" and user and password:
         client.set_user(user)
         client.set_password(password)
+    elif auth_mode == "certificate" and auth_cert_path and auth_key_path:
+        client.user_certificate = auth_cert_path
+        client.user_private_key = auth_key_path
 
     try:
         logger.info(f"Verbinde mit OPC UA Server: {url}")
