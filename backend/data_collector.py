@@ -63,8 +63,6 @@ class OPCUAManager:
         auth_mode = conn_data.get("auth_mode", "anonymous")
         user = conn_data.get("auth_username") or conn_data.get("mqtt_username")
         password = conn_data.get("auth_password") or conn_data.get("mqtt_password")
-        auth_cert_path = conn_data.get("auth_cert_path")
-        auth_key_path = conn_data.get("auth_key_path")
         security_policy = conn_data.get("security_policy", "Basic256Sha256")
 
         while True:
@@ -77,8 +75,7 @@ class OPCUAManager:
                     auth_mode=auth_mode,
                     user=user, 
                     password=password,
-                    auth_cert_path=auth_cert_path,
-                    auth_key_path=auth_key_path,
+                    connection_id=connection_id,
                     security_policy=security_policy
                 )
                 

@@ -14,7 +14,7 @@ import redis.asyncio as aioredis
 
 from config import get_logger, test_connection, async_engine
 import db_service
-from data_setup import browse_opcua_nodes_recursive, get_secure_opcua_client, CERT_FILE
+from data_setup import browse_opcua_nodes_recursive, get_secure_opcua_client, CERT_FILE, generate_user_cert, get_user_certificate_paths
 
 from dotenv import load_dotenv
 
@@ -23,6 +23,8 @@ logger = get_logger(__name__)
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 redis_client: aioredis.Redis = None
+
+# -------------------------------------------------------------------
 
 async def lifespan(app: FastAPI):
     global redis_client
@@ -54,6 +56,9 @@ app = FastAPI(lifespan=lifespan)
 async def health_check():
     return {"status": "ok"}
 
+# -------------------------------------------------------------------
+
+# Frontend Jinja2 Setup:
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR.parent / "templates"
 STATIC_DIR = BASE_DIR.parent / "static"
@@ -61,7 +66,6 @@ STATIC_DIR = BASE_DIR.parent / "static"
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
-# Frontend Routes:
 @app.get("/")
 def index(request: Request):
     return templates.TemplateResponse(
@@ -86,6 +90,8 @@ def ml_data(request: Request):
         context={"active_page": "ml_data"}
     )
 
+# -------------------------------------------------------------------
+
 # Schemas:
 class BrokerPayload(BaseModel):
     broker_url: str = Field(..., min_length=1, description="OPC UA oder MQTT Broker URL")
@@ -97,8 +103,6 @@ class BrokerPayload(BaseModel):
     auth_mode: str = Field("anonymous", description="OPC UA Authentifizierungsmodus")
     auth_username: Optional[str] = Field(None, description="OPC UA Username")
     auth_password: Optional[str] = Field(None, description="OPC UA Passwort")
-    auth_cert_path: Optional[str] = Field(None, description="Pfad zum OPC UA User-Zertifikat")
-    auth_key_path: Optional[str] = Field(None, description="Pfad zum OPC UA User-Key")
     security_policy: str = Field("Basic256Sha256", description="OPC UA Security Policy")
 
 class OpcuaNodeItem(BaseModel):
@@ -108,6 +112,8 @@ class OpcuaNodeItem(BaseModel):
 class OpcuaSelectionPayload(BaseModel):
     connection_id: str
     selected_nodes: list[OpcuaNodeItem]
+
+# -------------------------------------------------------------------
 
 # API Endpoints:
 @app.post("/api/broker-data")
@@ -122,6 +128,11 @@ async def receive_broker_data(payload: BrokerPayload):
 
     temp_data = payload.model_dump()
     temp_data["connection_id"] = connection_id
+    
+    user_certificate_available = False
+    if payload.protocol == "OPCUA" and payload.auth_mode == "certificate":
+        generate_user_cert(connection_id)
+        user_certificate_available = True
 
     await redis_client.setex(
         f"temp_broker:{connection_id}", 
@@ -135,6 +146,7 @@ async def receive_broker_data(payload: BrokerPayload):
         "name": payload.broker_name,
         "url": payload.broker_url,
         "protocol": payload.protocol,
+        "user_certificate_available": user_certificate_available,
         "message": "Konfiguration temporär erfasst (gültig für 30 Minuten)."
     }
 
@@ -145,6 +157,32 @@ async def download_client_certificate():
     return FileResponse(
         path=CERT_FILE, 
         filename="backend_cert.pem", 
+        media_type="application/x-pem-file"
+    )
+
+@app.get("/api/opcua/user-certificate/{connection_id}/download")
+async def download_user_certificate(connection_id: str):
+    raw_data = await redis_client.get(f"temp_broker:{connection_id}")
+    auth_mode = None
+    
+    if raw_data:
+        auth_mode = json.loads(raw_data).get("auth_mode")
+    else:
+        if os.getenv("db_active") == "true":
+            conn_data = await db_service.get_broker_connection(connection_id)
+            if conn_data:
+                auth_mode = conn_data.auth_mode
+                
+    if auth_mode != "certificate":
+        raise HTTPException(status_code=404, detail="Kein User-Zertifikat für diese Verbindung (falscher Auth-Modus).")
+        
+    cert_path, _ = get_user_certificate_paths(connection_id)
+    if not cert_path.exists():
+        raise HTTPException(status_code=404, detail="Das öffentliche User-Zertifikat wurde nicht gefunden.")
+        
+    return FileResponse(
+        path=cert_path, 
+        filename=f"user_{connection_id}_cert.pem", 
         media_type="application/x-pem-file"
     )
 
@@ -161,8 +199,6 @@ async def get_opcua_nodes(connection_id: str):
     auth_mode = conn_data.get("auth_mode", "anonymous")
     username = conn_data.get("auth_username") or conn_data.get("mqtt_username")
     password = conn_data.get("auth_password") or conn_data.get("mqtt_password")
-    auth_cert_path = conn_data.get("auth_cert_path")
-    auth_key_path = conn_data.get("auth_key_path")
     security_policy = conn_data.get("security_policy", "Basic256Sha256")
 
     if protocol != "OPCUA":
@@ -175,8 +211,7 @@ async def get_opcua_nodes(connection_id: str):
             auth_mode=auth_mode,
             user=username, 
             password=password, 
-            auth_cert_path=auth_cert_path,
-            auth_key_path=auth_key_path,
+            connection_id=connection_id,
             security_policy=security_policy,
             timeout=5
         )
@@ -236,7 +271,14 @@ async def save_opcua_selection(payload: OpcuaSelectionPayload):
 @app.delete("/api/broker-data/{connection_id}")
 async def cancel_broker_setup(connection_id: str):
     await redis_client.delete(f"temp_broker:{connection_id}")
-    return {"status": "success", "message": "Einrichtung abgebrochen."}
+    
+    cert_path, key_path = get_user_certificate_paths(connection_id)
+    if cert_path.exists():
+        cert_path.unlink()
+    if key_path.exists():
+        key_path.unlink()
+        
+    return {"status": "success", "message": "Einrichtung abgebrochen und temporäre Zertifikate gelöscht."}
 
 @app.get("/api/active-connections")
 async def get_active_connections():
