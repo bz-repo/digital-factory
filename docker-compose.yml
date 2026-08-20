@@ -89,6 +89,7 @@ services:
       - df_network
     volumes:
       - opcua_certs:/app/certs
+      - ./templates:/app/templates:ro
     depends_on:
       redis:
         condition: service_healthy
