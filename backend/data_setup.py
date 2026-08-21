@@ -52,7 +52,10 @@ async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
                         auth_modes.append("certificate")
             
             if not auth_modes:
-                auth_modes.append("anonymous")
+                logger.warning(
+                    f"OPC UA Endpoint {ep.EndpointUrl} bietet keine "
+                    "unterstützte User-Authentifizierung."
+                )
                 
             if sec_policy != "None":
                 if not hasattr(ua_crypto, f"SecurityPolicy{sec_policy}"):
@@ -213,9 +216,14 @@ async def get_secure_opcua_client(
         
         policy_class = getattr(ua_crypto, policy_class_name)
         
-        mode_val = ua.MessageSecurityMode.Sign
-        if security_mode == "SignAndEncrypt":
+        if security_mode == "Sign":
+            mode_val = ua.MessageSecurityMode.Sign
+        elif security_mode == "SignAndEncrypt":
             mode_val = ua.MessageSecurityMode.SignAndEncrypt
+        else:
+            raise RuntimeError(
+                f"Nicht unterstützter OPC UA Security Mode: {security_mode}"
+            )
             
         await client.set_security(
             policy_class,

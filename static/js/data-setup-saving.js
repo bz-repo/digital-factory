@@ -125,10 +125,22 @@ document.addEventListener('DOMContentLoaded', () => {
       if (opcuaFields) opcuaFields.style.display = 'none';
 
       if (data.protocol === 'OPCUA') {
+        currentConnectionId = data.id;
+        currentConnectionName = data.name;
+
+        window.dispatchEvent(new CustomEvent('opcuaSetupCreated', {
+          detail: {
+            connectionId: data.id,
+            name: data.name
+          }
+        }));
+
         document.getElementById('broker-form').style.display = 'none';
         document.getElementById('opcua-security-config').style.display = 'block';
-        loadOpcUaEndpoints(data.id);
-      } else {
+
+        await loadOpcUaEndpoints(data.id);
+      } 
+        else {
         window.dispatchEvent(new CustomEvent('brokerSaved', {
           detail: {
             connectionId: data.id,
@@ -148,6 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let currentOpcUaEndpoints = [];
   let currentConnectionId = null;
+  let currentConnectionName = null;
 
   async function loadOpcUaEndpoints(connectionId) {
     currentConnectionId = connectionId;
@@ -234,7 +247,13 @@ document.addEventListener('DOMContentLoaded', () => {
       security_policy: ep.security_policy,
       security_policy_uri: ep.security_policy_uri,
       security_mode: ep.security_mode,
-      auth_mode: authMode
+      auth_mode: authMode,
+      auth_username: authMode === 'user_password'
+        ? (opcuaUsernameInput.value.trim() || null)
+        : null,
+      auth_password: authMode === 'user_password'
+        ? (opcuaPasswordInput.value || null)
+        : null
     };
 
     if (authMode === 'user_password') {
@@ -265,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
       window.dispatchEvent(new CustomEvent('brokerSaved', {
         detail: {
           connectionId: currentConnectionId,
-          name: document.getElementById('broker-name').value.trim(),
+          name: currentConnectionName,
           protocol: 'OPCUA'
         }
       }));
