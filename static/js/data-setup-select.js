@@ -35,6 +35,18 @@ document.addEventListener('DOMContentLoaded', () => {
   function resetSetupForm() {
     activeConnectionId = null;
     opcContainer.style.display = 'none';
+
+    const securityConfig = document.getElementById('opcua-security-config');
+    const brokerForm = document.getElementById('broker-form');
+
+    if (securityConfig) {
+      securityConfig.style.display = 'none';
+    }
+
+    if (brokerForm) {
+      brokerForm.style.display = 'block';
+    }
+
     nodesTree.innerHTML = '';
     selectionMsg.textContent = '';
     
@@ -42,10 +54,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const nameInput = document.getElementById('broker-name');
     const msgBox = document.getElementById('message-box');
     
-    if(urlInput) urlInput.value = '';
-    if(nameInput) nameInput.value = '';
-    if(msgBox) msgBox.textContent = '';
+    if (urlInput) urlInput.value = '';
+    if (nameInput) nameInput.value = '';
+    if (msgBox) msgBox.textContent = '';
   }
+
+  window.addEventListener('opcuaSetupCreated', (e) => {
+    const { connectionId, name } = e.detail;
+
+    activeConnectionId = connectionId;
+    opcInfo.textContent = `${name} (ID: ${connectionId})`;
+  });
 
   window.addEventListener('brokerSaved', (e) => {
     const { connectionId, name, protocol } = e.detail;
