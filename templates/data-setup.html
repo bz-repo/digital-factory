@@ -40,48 +40,8 @@
 
     <div id="opcua-extra-fields" class="opcua-extra-panel" style="display: none;">
         <h3 class="panel-title">OPC UA Einstellungen</h3>
-
-        <div class="form-group">
-            <label for="opcua-security-policy" class="form-label">Transportverschlüsselung (Security Policy):</label>
-            <select id="opcua-security-policy" name="opcua-security-policy" class="form-control">
-                <option value="Basic256Sha256" selected>SignAndEncrypt (Basic256Sha256 - Standardkonform)</option>
-                <option value="None">None (Unverschlüsselt / Nur für Testzwecke)</option>
-            </select>
-        </div>
-
-        <div class="form-group">
-            <label for="opcua-auth-mode" class="form-label">Benutzer-Authentifizierungsmodus:</label>
-            <select id="opcua-auth-mode" name="opcua-auth-mode" class="form-control">
-                <option value="anonymous" selected>Anonym (Session ohne Benutzer)</option>
-                <option value="user_password">Benutzername &amp; Passwort</option>
-                <option value="certificate">Benutzer-Zertifikat (X.509 User Auth)</option>
-            </select>
-        </div>
-
-        <div id="opcua-user-auth-fields" style="display: none;">
-            <div class="form-group">
-                <label for="opcua-username" class="form-label">OPC UA Benutzername:</label>
-                <input type="text" id="opcua-username" name="opcua-username" class="form-control" placeholder="z. B. opcua_user">
-            </div>
-            
-            <div class="form-group">
-                <label for="opcua-password" class="form-label">OPC UA Passwort:</label>
-                <input type="password" id="opcua-password" name="opcua-password" class="form-control" placeholder="Passwort">
-            </div>
-        </div>
-
-        <div id="opcua-cert-auth-fields" style="display: none; background: rgba(0,0,0,0.03); padding: 15px; border-radius: 6px;">
-            <p style="margin: 0 0 8px 0; font-size: 0.95em;">
-                <strong>Hinweis zur Zertifikats-Authentifizierung:</strong><br>
-                Das Backend erzeugt automatisch ein dediziertes OPC-UA User-Zertifikat...
-            </p>
-        </div>
-        <div id="opcua-user-cert-download-area" style="display: none; margin-top: 10px;">
-            <a id="opcua-user-cert-download-btn" href="#" class="btn btn-sm btn-success">
-                📥 Öffentliches User-Zertifikat herunterladen (.pem)
-            </a>
-        </div>
-
+        <p class="text-muted">Die OPC-UA Sicherheits- und Authentifizierungskonfiguration wird im nächsten Schritt automatisch anhand der vom Server unterstützten Endpoints konfiguriert.</p>
+        
         <div class="cert-download-box" style="margin-top: 15px; padding: 12px; background: rgba(0,0,0,0.03); border-radius: 6px; border-left: 3px solid #0d6efd;">
             <p style="margin: 0 0 8px 0; font-size: 0.9em; color: #495057;">
                 🔐 <strong>Application-/Client-Zertifikat für OPC-UA SecureChannel:</strong><br>
@@ -100,7 +60,66 @@
     <div id="message-box" class="message-box"></div>
 </form>
 
-<div id="opcua-selection-container" class="card card-accent opcua-selection-card">
+<div id="opcua-security-config" class="card mt-4" style="display: none; padding: 20px; border: 1px solid #0d6efd; border-radius: 8px;">
+    <h3 class="panel-title text-primary">OPC UA Kommunikationssicherheit</h3>
+    
+    <div id="opcua-endpoints-loading" class="status-loading">
+        ⏳ Endpoints werden ermittelt...
+    </div>
+    <div id="opcua-endpoints-error" class="text-danger" style="display: none;">
+        OPC-UA Endpoints konnten nicht ermittelt werden.
+    </div>
+    
+    <div id="opcua-endpoints-content" style="display: none;">
+        <p id="opcua-endpoints-count" class="text-success" style="font-weight: bold; margin-bottom: 15px;"></p>
+        
+        <div class="form-group">
+            <label for="opcua-endpoint-select" class="form-label">Verfügbare OPC-UA Sicherheits-Endpoints:</label>
+            <select id="opcua-endpoint-select" class="form-control"></select>
+        </div>
+        
+        <hr style="margin: 20px 0;">
+        
+        <div class="form-group">
+            <label for="opcua-auth-mode" class="form-label">Unterstützte Benutzer-Authentifizierungsmodi:</label>
+            <select id="opcua-auth-mode" name="opcua-auth-mode" class="form-control">
+                <option value="anonymous">Anonym (Session ohne Benutzer)</option>
+                <option value="user_password">Benutzername &amp; Passwort</option>
+                <option value="certificate">Benutzer-Zertifikat (X.509 User Auth)</option>
+            </select>
+        </div>
+        
+        <div id="opcua-user-auth-fields" style="display: none; margin-top: 15px;">
+            <div class="form-group">
+                <label for="opcua-username" class="form-label">OPC UA Benutzername:</label>
+                <input type="text" id="opcua-username" name="opcua-username" class="form-control" placeholder="z. B. opcua_user">
+            </div>
+            
+            <div class="form-group">
+                <label for="opcua-password" class="form-label">OPC UA Passwort:</label>
+                <input type="password" id="opcua-password" name="opcua-password" class="form-control" placeholder="Passwort">
+            </div>
+        </div>
+        
+        <div id="opcua-cert-auth-fields" style="display: none; background: rgba(0,0,0,0.03); padding: 15px; border-radius: 6px; margin-top: 15px;">
+            <p style="margin: 0 0 8px 0; font-size: 0.95em;">
+                <strong>Hinweis zur Zertifikats-Authentifizierung:</strong><br>
+                Das Backend erzeugt automatisch ein dediziertes OPC-UA User-Zertifikat.
+            </p>
+        </div>
+        <div id="opcua-user-cert-download-area" style="display: none; margin-top: 10px;">
+            <a id="opcua-user-cert-download-btn" href="#" class="btn btn-sm btn-success">
+                📥 Öffentliches User-Zertifikat herunterladen (.pem)
+            </a>
+        </div>
+        
+        <div class="form-actions mt-4">
+            <button type="button" id="save-opcua-security-btn" class="btn btn-primary">Security-Auswahl speichern</button>
+        </div>
+    </div>
+</div>
+
+<div id="opcua-selection-container" class="card card-accent opcua-selection-card mt-4">
     <h3>OPC UA Sensorvariablen auswählen</h3>
     <p class="info-text">Aktuelle Verbindung: <strong id="opcua-connection-info">-</strong></p>
     

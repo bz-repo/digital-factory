@@ -14,7 +14,10 @@ import redis.asyncio as aioredis
 
 from config import get_logger, test_connection, async_engine
 import db_service
-from data_setup import browse_opcua_nodes_recursive, get_secure_opcua_client, CERT_FILE, KEY_FILE, generate_user_cert, get_user_certificate_paths, generate_self_signed_cert
+from data_setup import (
+    browse_opcua_nodes_recursive, get_secure_opcua_client, discover_opcua_endpoints,
+    CERT_FILE, KEY_FILE, generate_user_cert, get_user_certificate_paths, generate_self_signed_cert
+)
 
 from dotenv import load_dotenv
 
@@ -102,10 +105,23 @@ class BrokerPayload(BaseModel):
     mqtt_topic: Optional[str] = Field(None, description="Topic zum Abonnieren (nur bei MQTT)")
     mqtt_username: Optional[str] = Field(None, description="Benutzername für Authentifizierung")
     mqtt_password: Optional[str] = Field(None, description="Passwort für Authentifizierung")
-    auth_mode: str = Field("anonymous", description="OPC UA Authentifizierungsmodus")
+    auth_mode: Optional[str] = Field("anonymous", description="OPC UA Authentifizierungsmodus")
     auth_username: Optional[str] = Field(None, description="OPC UA Username")
     auth_password: Optional[str] = Field(None, description="OPC UA Passwort")
-    security_policy: str = Field("Basic256Sha256", description="OPC UA Security Policy")
+    security_policy: Optional[str] = Field(None, description="OPC UA Security Policy")
+    endpoint_url: Optional[str] = Field(None, description="Tatsächlicher OPC UA Endpoint")
+    security_policy_uri: Optional[str] = Field(None, description="OPC UA Security Policy URI")
+    security_mode: Optional[str] = Field(None, description="OPC UA Security Mode")
+
+class OpcuaSecurityPayload(BaseModel):
+    connection_id: str
+    endpoint_url: str
+    security_policy: str
+    security_policy_uri: str
+    security_mode: str
+    auth_mode: str
+    auth_username: Optional[str] = None
+    auth_password: Optional[str] = None
 
 class OpcuaNodeItem(BaseModel):
     node_id: str
@@ -153,6 +169,63 @@ async def receive_broker_data(payload: BrokerPayload):
         "message": "Konfiguration temporär erfasst (gültig für 30 Minuten)."
     }
 
+@app.get("/api/opcua-endpoints/{connection_id}")
+async def get_opcua_endpoints(connection_id: str):
+    raw_data = await redis_client.get(f"temp_broker:{connection_id}")
+    if not raw_data:
+        raise HTTPException(status_code=404, detail="Verbindung nicht gefunden.")
+    
+    conn_data = json.loads(raw_data)
+    if conn_data.get("protocol") != "OPCUA":
+        raise HTTPException(status_code=400, detail="Keine OPC UA Verbindung.")
+        
+    try:
+        endpoints = await discover_opcua_endpoints(conn_data["broker_url"])
+        await redis_client.setex(f"temp_endpoints:{connection_id}", 1800, json.dumps(endpoints))
+        return {"status": "success", "connection_id": connection_id, "endpoints": endpoints}
+    except Exception as e:
+        logger.error(f"Endpoint Discovery Error: {e}")
+        raise HTTPException(status_code=500, detail=f"Fehler bei Endpoint Discovery: {e}")
+
+@app.post("/api/opcua-security-selection")
+async def save_opcua_security_selection(payload: OpcuaSecurityPayload):
+    conn_raw = await redis_client.get(f"temp_broker:{payload.connection_id}")
+    ep_raw = await redis_client.get(f"temp_endpoints:{payload.connection_id}")
+    
+    if not conn_raw or not ep_raw:
+        raise HTTPException(status_code=400, detail="Sitzung abgelaufen.")
+        
+    conn_data = json.loads(conn_raw)
+    endpoints = json.loads(ep_raw)
+    
+    valid = False
+    for ep in endpoints:
+        if (ep["endpoint_url"] == payload.endpoint_url and 
+            ep["security_policy_uri"] == payload.security_policy_uri and 
+            ep["security_mode"] == payload.security_mode):
+            if payload.auth_mode in ep["auth_modes"]:
+                valid = True
+                break
+                
+    if not valid:
+        raise HTTPException(status_code=400, detail="Sicherheitskonfiguration ungültig oder vom Server nicht unterstützt.")
+        
+    conn_data["endpoint_url"] = payload.endpoint_url
+    conn_data["security_policy"] = payload.security_policy
+    conn_data["security_policy_uri"] = payload.security_policy_uri
+    conn_data["security_mode"] = payload.security_mode
+    conn_data["auth_mode"] = payload.auth_mode
+    conn_data["auth_username"] = payload.auth_username
+    conn_data["auth_password"] = payload.auth_password
+    
+    if payload.auth_mode == "certificate":
+        generate_user_cert(payload.connection_id)
+        conn_data["user_certificate_available"] = True
+        
+    await redis_client.setex(f"temp_broker:{payload.connection_id}", 1800, json.dumps(conn_data))
+    
+    return {"status": "success", "message": "OPC UA Sicherheitskonfiguration gespeichert."}
+
 @app.get("/api/opcua/client-certificate/download")
 async def download_client_certificate():
     if not CERT_FILE.exists():
@@ -197,12 +270,14 @@ async def get_opcua_nodes(connection_id: str):
         raise HTTPException(status_code=404, detail="Verbindung nicht gefunden oder abgelaufen.")
 
     conn_data = json.loads(raw_data)
-    broker_url = conn_data["broker_url"]
+    broker_url = conn_data.get("endpoint_url") or conn_data["broker_url"]
     protocol = conn_data["protocol"]
     auth_mode = conn_data.get("auth_mode", "anonymous")
     username = conn_data.get("auth_username") or conn_data.get("mqtt_username")
     password = conn_data.get("auth_password") or conn_data.get("mqtt_password")
-    security_policy = conn_data.get("security_policy", "Basic256Sha256")
+    security_policy = conn_data.get("security_policy", "None")
+    security_policy_uri = conn_data.get("security_policy_uri")
+    security_mode = conn_data.get("security_mode")
 
     if protocol != "OPCUA":
         raise HTTPException(status_code=400, detail="Diese Verbindung nutzt kein OPC UA Protokoll.")
@@ -216,6 +291,8 @@ async def get_opcua_nodes(connection_id: str):
             password=password, 
             connection_id=connection_id,
             security_policy=security_policy,
+            security_policy_uri=security_policy_uri,
+            security_mode=security_mode,
             timeout=5
         )
 
