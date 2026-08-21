@@ -10,6 +10,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const cancelBtn = document.getElementById('cancel-opcua-setup-btn');
 
   let activeConnectionId = null;
+  
+  loadNodesBtn.disabled = true;
+  
+  window.addEventListener('opcuaSecuritySaved', () => {
+    loadNodesBtn.disabled = false;
+  });
 
   if (cancelBtn) {
     cancelBtn.addEventListener('click', async () => {
@@ -35,6 +41,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function resetSetupForm() {
     activeConnectionId = null;
     opcContainer.style.display = 'none';
+    loadNodesBtn.disabled = true;
 
     const securityConfig = document.getElementById('opcua-security-config');
     const brokerForm = document.getElementById('broker-form');

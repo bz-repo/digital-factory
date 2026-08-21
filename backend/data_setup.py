@@ -38,8 +38,6 @@ async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
                 
             sec_uri = ep.SecurityPolicyUri
             sec_policy = sec_uri.split("#")[-1] if "#" in sec_uri else "None"
-            if sec_policy == "None":
-                sec_uri = "http://opcfoundation.org/UA/SecurityPolicy#None"
                 
             auth_modes = []
             if ep.UserIdentityTokens:
@@ -64,7 +62,7 @@ async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
             result.append({
                 "endpoint_url": ep.EndpointUrl,
                 "security_policy": sec_policy,
-                "security_policy_uri": ep.SecurityPolicyUri,
+                "security_policy_uri": sec_uri,
                 "security_mode": sec_mode,
                 "security_level": ep.SecurityLevel,
                 "auth_modes": list(set(auth_modes))
