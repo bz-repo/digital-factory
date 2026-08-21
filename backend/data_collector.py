@@ -102,7 +102,8 @@ class OPCUAManager:
                     logger.info(f"✅ {len(node_objects)} Variablen abonniert für '{conn_data['name']}'")
                     
                     while True:
-                        await asyncio.sleep(1)
+                        await asyncio.sleep(5)
+                        await client.get_node("i=2259").read_value()
 
             except asyncio.CancelledError:
                 logger.info(f"Überwachung für '{conn_data['name']}' gestoppt.")
@@ -122,6 +123,10 @@ class OPCUAManager:
     async def stop_all(self):
         for task in self.active_tasks:
             task.cancel()
+            
+        if self.active_tasks:
+            await asyncio.gather(*self.active_tasks, return_exceptions=True)
+            
         self.active_tasks.clear()
 
 async def listen_for_config_reloads(manager: OPCUAManager, redis_client: aioredis.Redis):

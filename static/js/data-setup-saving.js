@@ -288,6 +288,7 @@ document.addEventListener('DOMContentLoaded', () => {
           protocol: 'OPCUA'
         }
       }));
+      window.dispatchEvent(new CustomEvent('opcuaSecuritySaved'));
     } catch (err) {
       console.error(err);
       alert('Fehler: ' + err.message);
