@@ -30,6 +30,7 @@ class BrokerConnection(Base):
     id = Column(String, primary_key=True)
     name = Column(String, nullable=False)
     broker_url = Column(String, nullable=False)
+    endpoint_url = Column(String, nullable=True)
     
     protocol = Column(String, nullable=False, default="UNKNOWN")
     mqtt_topic = Column(String, nullable=True)
@@ -41,7 +42,9 @@ class BrokerConnection(Base):
     auth_password = Column(String, nullable=True)
     auth_cert_path = Column(String, nullable=True)
     auth_key_path = Column(String, nullable=True)
-    security_policy = Column(String, nullable=False, default="Basic256Sha256")
+    security_policy = Column(String, nullable=True, default="None")
+    security_policy_uri = Column(String, nullable=True)
+    security_mode = Column(String, nullable=True, default="None")
     
     is_active = Column(Boolean, nullable=False, default=True)
     status = Column(String, nullable=False, default="configured")
@@ -126,10 +129,13 @@ async def get_active_opcua_connections_with_nodes():
                     "connection_id": conn.id,
                     "name": conn.name,
                     "broker_url": conn.broker_url,
+                    "endpoint_url": conn.endpoint_url,
                     "auth_mode": conn.auth_mode,
                     "auth_username": conn.auth_username,
                     "auth_password": auth_pw,
                     "security_policy": conn.security_policy,
+                    "security_policy_uri": conn.security_policy_uri,
+                    "security_mode": conn.security_mode,
                     "mqtt_username": conn.mqtt_username,
                     "mqtt_password": mqtt_pw,
                     "nodes": []
@@ -159,6 +165,7 @@ async def save_full_connection_with_nodes(broker_info: dict, nodes: list[dict]) 
                 id=broker_info["connection_id"],
                 name=broker_info["broker_name"],
                 broker_url=broker_info["broker_url"],
+                endpoint_url=broker_info.get("endpoint_url"),
                 protocol=broker_info["protocol"],
                 mqtt_topic=broker_info.get("mqtt_topic"),
                 mqtt_username=broker_info.get("mqtt_username"),
@@ -168,7 +175,9 @@ async def save_full_connection_with_nodes(broker_info: dict, nodes: list[dict]) 
                 auth_password=encrypted_auth_pw,
                 auth_cert_path=None,
                 auth_key_path=None,
-                security_policy=broker_info.get("security_policy", "Basic256Sha256"),
+                security_policy=broker_info.get("security_policy", "None"),
+                security_policy_uri=broker_info.get("security_policy_uri"),
+                security_mode=broker_info.get("security_mode", "None"),
                 is_active=True,
                 status="configured"
             )

@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const nameInput = document.getElementById('broker-name');
   const sendBtn = document.getElementById('send-btn');
   const messageBox = document.getElementById('message-box');
-  
+
   const mqttFields = document.getElementById('mqtt-extra-fields');
   const mqttTopicInput = document.getElementById('mqtt-topic');
   const mqttUsernameInput = document.getElementById('mqtt-username');
@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   urlInput.addEventListener('input', () => {
     const protocol = detectProtocol(urlInput.value);
-    
+
     if (protocol === 'MQTT') {
       mqttFields.style.display = 'block';
       if (opcuaFields) opcuaFields.style.display = 'none';
@@ -92,17 +92,6 @@ document.addEventListener('DOMContentLoaded', () => {
       payload.mqtt_topic = topicValue;
       payload.mqtt_username = mqttUsernameInput.value.trim() || null;
       payload.mqtt_password = mqttPasswordInput.value || null;
-    } else if (protocol === 'OPCUA') {
-      const authMode = opcuaAuthMode ? opcuaAuthMode.value : 'anonymous';
-      payload.auth_mode = authMode;
-      payload.security_policy = opcuaSecurityPolicy ? opcuaSecurityPolicy.value : 'Basic256Sha256';
-
-      if (authMode === 'user_password') {
-        payload.auth_username = opcuaUsernameInput.value.trim() || null;
-        payload.auth_password = opcuaPasswordInput.value || null;
-      } else if (authMode === 'certificate') {
-        payload.auth_mode = 'certificate';
-      }
     }
 
     sendBtn.disabled = true;
@@ -131,36 +120,160 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (opcuaUsernameInput) opcuaUsernameInput.value = '';
       if (opcuaPasswordInput) opcuaPasswordInput.value = '';
-      
-      if (data.protocol === 'OPCUA' && data.auth_mode === 'certificate' && data.user_certificate_available === true) {
-          if (opcuaUserCertDownloadArea && opcuaUserCertDownloadBtn) {
-              opcuaUserCertDownloadBtn.href = `/api/opcua/user-certificate/${data.id}/download`;
-              opcuaUserCertDownloadArea.style.display = 'block';
-          }
-      } else {
-          if (opcuaAuthMode) opcuaAuthMode.value = 'anonymous';
-          if (opcuaUserFields) opcuaUserFields.style.display = 'none';
-          if (opcuaCertFields) opcuaCertFields.style.display = 'none';
-          if (opcuaUserCertDownloadArea) opcuaUserCertDownloadArea.style.display = 'none';
-      }
-
-      window.dispatchEvent(new CustomEvent('brokerSaved', { 
-        detail: { 
-          connectionId: data.id, 
-          name: data.name, 
-          protocol: data.protocol 
-        } 
-      }));
 
       mqttFields.style.display = 'none';
       if (opcuaFields) opcuaFields.style.display = 'none';
 
+      if (data.protocol === 'OPCUA') {
+        document.getElementById('broker-form').style.display = 'none';
+        document.getElementById('opcua-security-config').style.display = 'block';
+        loadOpcUaEndpoints(data.id);
+      } else {
+        window.dispatchEvent(new CustomEvent('brokerSaved', {
+          detail: {
+            connectionId: data.id,
+            name: data.name,
+            protocol: data.protocol
+          }
+        }));
+      }
     } catch (error) {
       console.error('Fehler beim Speichern der Verbindung:', error);
       messageBox.textContent = `Fehler beim Speichern: ${error.message}`;
     } finally {
       sendBtn.disabled = false;
       sendBtn.textContent = 'Konfiguration speichern';
+    }
+  });
+
+  let currentOpcUaEndpoints = [];
+  let currentConnectionId = null;
+
+  async function loadOpcUaEndpoints(connectionId) {
+    currentConnectionId = connectionId;
+    const loading = document.getElementById('opcua-endpoints-loading');
+    const errorDiv = document.getElementById('opcua-endpoints-error');
+    const content = document.getElementById('opcua-endpoints-content');
+    const select = document.getElementById('opcua-endpoint-select');
+    const countP = document.getElementById('opcua-endpoints-count');
+
+    loading.style.display = 'block';
+    errorDiv.style.display = 'none';
+    content.style.display = 'none';
+    select.innerHTML = '';
+
+    try {
+      const res = await fetch(`/api/opcua-endpoints/${connectionId}`);
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.detail || 'Fehler beim Laden der Endpoints');
+
+      currentOpcUaEndpoints = data.endpoints;
+      countP.textContent = `${currentOpcUaEndpoints.length} OPC-UA Sicherheitsendpoints gefunden.`;
+
+      currentOpcUaEndpoints.forEach((ep, index) => {
+        const option = document.createElement('option');
+        option.value = index;
+        let icon = "🔒 Verschlüsselt";
+        if (ep.security_mode === "Sign") icon = "✍ Signiert";
+        if (ep.security_mode === "None") icon = "⚠ Unverschlüsselt";
+
+        option.textContent = `${ep.security_policy} / ${ep.security_mode} (${icon})`;
+        select.appendChild(option);
+      });
+
+      select.addEventListener('change', () => {
+        updateOpcUaAuthModes(currentOpcUaEndpoints[select.value]);
+      });
+
+      if (currentOpcUaEndpoints.length > 0) {
+        updateOpcUaAuthModes(currentOpcUaEndpoints[0]);
+      }
+
+      loading.style.display = 'none';
+      content.style.display = 'block';
+    } catch (err) {
+      console.error(err);
+      loading.style.display = 'none';
+      errorDiv.style.display = 'block';
+      errorDiv.textContent = 'OPC-UA Endpoints konnten nicht ermittelt werden: ' + err.message;
+    }
+  }
+
+  function updateOpcUaAuthModes(endpoint) {
+    if (!opcuaAuthMode) return;
+
+    Array.from(opcuaAuthMode.options).forEach(opt => {
+      if (endpoint.auth_modes.includes(opt.value)) {
+        opt.style.display = '';
+        opt.disabled = false;
+      } else {
+        opt.style.display = 'none';
+        opt.disabled = true;
+      }
+    });
+
+    if (!endpoint.auth_modes.includes(opcuaAuthMode.value)) {
+      opcuaAuthMode.value = endpoint.auth_modes[0] || 'anonymous';
+    }
+
+    opcuaAuthMode.dispatchEvent(new Event('change'));
+  }
+
+  document.getElementById('save-opcua-security-btn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('save-opcua-security-btn');
+    const select = document.getElementById('opcua-endpoint-select');
+    const ep = currentOpcUaEndpoints[select.value];
+
+    if (!ep) return;
+
+    const authMode = opcuaAuthMode.value;
+    const payload = {
+      connection_id: currentConnectionId,
+      endpoint_url: ep.endpoint_url,
+      security_policy: ep.security_policy,
+      security_policy_uri: ep.security_policy_uri,
+      security_mode: ep.security_mode,
+      auth_mode: authMode
+    };
+
+    if (authMode === 'user_password') {
+      payload.auth_username = opcuaUsernameInput.value.trim();
+      payload.auth_password = opcuaPasswordInput.value;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Speichern...';
+
+    try {
+      const res = await fetch('/api/opcua-security-selection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail);
+
+      if (authMode === 'certificate' && opcuaUserCertDownloadArea && opcuaUserCertDownloadBtn) {
+        opcuaUserCertDownloadBtn.href = `/api/opcua/user-certificate/${currentConnectionId}/download`;
+        opcuaUserCertDownloadArea.style.display = 'block';
+      }
+
+      btn.textContent = 'Erfolgreich gespeichert!';
+      btn.classList.replace('btn-primary', 'btn-success');
+
+      window.dispatchEvent(new CustomEvent('brokerSaved', {
+        detail: {
+          connectionId: currentConnectionId,
+          name: document.getElementById('broker-name').value.trim(),
+          protocol: 'OPCUA'
+        }
+      }));
+    } catch (err) {
+      console.error(err);
+      alert('Fehler: ' + err.message);
+      btn.disabled = false;
+      btn.textContent = 'Security-Auswahl speichern';
     }
   });
 });

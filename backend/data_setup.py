@@ -4,6 +4,7 @@ import datetime
 from pathlib import Path
 
 from asyncua import Client, ua
+import asyncua.crypto.security_policies as ua_crypto
 from asyncua.crypto.security_policies import SecurityPolicyBasic256Sha256
 from cryptography import x509
 from cryptography.x509.oid import NameOID, ExtendedKeyUsageOID
@@ -21,6 +22,56 @@ CERT_FILE = Path(os.getenv("OPCUA_CERT_PATH", "/app/certs/backend_cert.pem"))
 KEY_FILE = Path(os.getenv("OPCUA_KEY_PATH", "/app/certs/backend_key.pem"))
 APP_URI = os.getenv("OPCUA_APP_URI", "urn:python:backend:client")
 CERTS_DIR = Path(os.getenv("OPCUA_CERTS_DIR", "/app/certs"))
+
+# --------------------------------------------------------------------------
+
+# Abrufen der Security Policies (unterstützte Endpunkte) vom OPC UA Server:
+async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
+    client = Client(url=url, timeout=timeout)
+    try:
+        endpoints = await client.get_endpoints()
+        result = []
+        for ep in endpoints:
+            sec_mode = ep.SecurityMode.name
+            if sec_mode == "None_":
+                sec_mode = "None"
+                
+            sec_uri = ep.SecurityPolicyUri
+            sec_policy = sec_uri.split("#")[-1] if "#" in sec_uri else "None"
+            if sec_policy == "None":
+                sec_uri = "http://opcfoundation.org/UA/SecurityPolicy#None"
+                
+            auth_modes = []
+            if ep.UserIdentityTokens:
+                for token in ep.UserIdentityTokens:
+                    if token.TokenType == ua.UserTokenType.Anonymous:
+                        auth_modes.append("anonymous")
+                    elif token.TokenType == ua.UserTokenType.UserName:
+                        auth_modes.append("user_password")
+                    elif token.TokenType == ua.UserTokenType.Certificate:
+                        auth_modes.append("certificate")
+            
+            if not auth_modes:
+                auth_modes.append("anonymous")
+                
+            if sec_policy != "None":
+                if not hasattr(ua_crypto, f"SecurityPolicy{sec_policy}"):
+                    continue
+                    
+            result.append({
+                "endpoint_url": ep.EndpointUrl,
+                "security_policy": sec_policy,
+                "security_policy_uri": ep.SecurityPolicyUri,
+                "security_mode": sec_mode,
+                "security_level": ep.SecurityLevel,
+                "auth_modes": list(set(auth_modes))
+            })
+        
+        result.sort(key=lambda x: x["security_level"], reverse=True)
+        return result
+    except Exception as e:
+        logger.error(f"Endpoint Discovery Error: {e}")
+        raise RuntimeError(f"Konnte Endpoints nicht abfragen: {e}") from e
 
 # --------------------------------------------------------------------------
 
@@ -145,7 +196,9 @@ async def get_secure_opcua_client(
     user: str = None, 
     password: str = None, 
     connection_id: str = None, 
-    security_policy: str = "Basic256Sha256", 
+    security_policy: str = "None",
+    security_policy_uri: str = None,
+    security_mode: str = "None",
     timeout: int = 5
 ) -> Client:
     generate_self_signed_cert(CERT_FILE, KEY_FILE, APP_URI)
@@ -153,15 +206,23 @@ async def get_secure_opcua_client(
     client = Client(url=url, timeout=timeout)
     client.application_uri = APP_URI
     
-    if security_policy == "Basic256Sha256":
+    if security_policy and security_policy != "None" and security_mode and security_mode != "None":
+        policy_class_name = f"SecurityPolicy{security_policy}"
+        if not hasattr(ua_crypto, policy_class_name):
+            raise RuntimeError(f"Nicht unterstützte Security Policy: {security_policy}")
+        
+        policy_class = getattr(ua_crypto, policy_class_name)
+        
+        mode_val = ua.MessageSecurityMode.Sign
+        if security_mode == "SignAndEncrypt":
+            mode_val = ua.MessageSecurityMode.SignAndEncrypt
+            
         await client.set_security(
-            SecurityPolicyBasic256Sha256,
+            policy_class,
             certificate=str(CERT_FILE),
             private_key=str(KEY_FILE),
-            mode=ua.MessageSecurityMode.SignAndEncrypt
+            mode=mode_val
         )
-    elif security_policy != "None":
-        raise RuntimeError(f"Nicht unterstützte Security Policy: {security_policy}")
     
     if auth_mode == "user_password":
         if not user or not password:
