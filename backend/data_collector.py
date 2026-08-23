@@ -14,6 +14,12 @@ logger = get_logger(__name__)
 
 REDIS_URL = os.getenv("REDIS_URL_LIVE", "redis://redis:6379/3")
 
+# --------------------------------------------------------------
+# data-collector.py ist ein eigener Hintergrund-Worker (siehe docker-compose.yml)
+# - erfasst kontinuierlich Live-Telemetriedaten von konfigurierten OPC UA Servern bzw. SPS-Steuerungen
+# - verteilt sie per Redis an das Gesamtsystem
+# --------------------------------------------------------------
+
 class OPCUASubscriptionHandler:
     """Empfängt Live-Wertänderungen von OPC UA und pusht sie nach Redis."""
     def __init__(self, connection_id: str, redis_client: aioredis.Redis):
