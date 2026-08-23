@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Column, String, DateTime, Boolean, select
+from sqlalchemy import Column, String, DateTime, Boolean, select, delete
 from sqlalchemy.orm import declarative_base
 from cryptography.fernet import Fernet
 from dotenv import load_dotenv
@@ -200,4 +200,27 @@ async def save_full_connection_with_nodes(broker_info: dict, nodes: list[dict]) 
         except Exception as e:
             await db.rollback()
             logger.error(f"Fehler beim Speichern der Verbindung inkl. Nodes: {e}")
+            raise e
+
+# -------------------------------------------
+
+# Verknpüfte Knoten und Verbindung einer Maschine / SPS löschen:
+async def delete_broker_connection_and_nodes(connection_id: str) -> bool:
+    async with AsyncSessionLocal() as db:
+        try:
+            # 1. Zugehörige Variablen / Nodes löschen
+            await db.execute(
+                delete(OpcuaSelectedNode).filter(OpcuaSelectedNode.connection_id == connection_id)
+            )
+            # 2. Broker-Verbindungseintrag löschen
+            result = await db.execute(
+                delete(BrokerConnection).filter(BrokerConnection.id == connection_id)
+            )
+            await db.commit()
+            
+            logger.info(f"Verbindung {connection_id} und zugehörige Nodes aus DB gelöscht.")
+            return result.rowcount > 0
+        except Exception as e:
+            await db.rollback()
+            logger.error(f"Fehler beim Löschen der Verbindung {connection_id}: {e}")
             raise e

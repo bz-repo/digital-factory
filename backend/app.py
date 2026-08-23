@@ -373,5 +373,39 @@ async def get_active_connections():
     
     return {"status": "success", "data": []}
 
+@app.delete("/api/opcua-connections/{connection_id}")
+async def delete_opcua_connection(connection_id: str):
+    if os.getenv("db_active") == "true":
+        try:
+            deleted = await db_service.delete_broker_connection_and_nodes(connection_id)
+            if not deleted:
+                raise HTTPException(status_code=404, detail="Verbindung nicht gefunden.")
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"DB-Fehler beim Löschen: {e}")
+
+    await redis_client.publish("opcua_config_reload", "reload")
+
+    try:
+        live_keys = [key async for key in redis_client.scan_iter(f"opcua:live:{connection_id}:*")]
+        if live_keys:
+            await redis_client.delete(*live_keys)
+        await redis_client.delete(f"temp_broker:{connection_id}")
+        await redis_client.delete(f"temp_endpoints:{connection_id}")
+    except Exception as e:
+        logger.warning(f"Fehler beim Bereinigen der Redis-Keys für {connection_id}: {e}")
+
+    cert_path, key_path = get_user_certificate_paths(connection_id)
+    if cert_path.exists():
+        cert_path.unlink()
+    if key_path.exists():
+        key_path.unlink()
+
+    return {
+        "status": "success",
+        "message": f"Verbindung {connection_id} und alle Live-Daten erfolgreich gelöscht."
+    }
+
 # For connection over Wireguard from VPS via Docker Swarm IP: uvicorn app:app --host 10.0.0.2 --port 8000 --reload
 # For local development: uvicorn app:app --host 0.0.0.0 --port 8000 --reload
