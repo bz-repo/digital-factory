@@ -12,7 +12,7 @@ Live analysis of machine data to detect early machine failures.
 3. Extra section to analyse historical data
 
 ## Deployment
-One file deployment via Docker on your private hardware or VPS.
+Single-file deployment via Docker on your private hardware or VPS.
 
 ## Implemented in the future
 - ERP connection
