@@ -29,6 +29,7 @@ redis_client: aioredis.Redis = None
 
 # -------------------------------------------------------------------
 
+@asynccontextmanager
 async def lifespan(app: FastAPI):
     global redis_client
     
