@@ -145,8 +145,23 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('broker-form').style.display = 'none';
         document.getElementById('opcua-security-config').style.display = 'block';
 
-        await loadOpcUaEndpoints(data.id, data.reachable);
-      } 
+        const reachabilityWarning = document.getElementById('opcua-reachability-warning');
+        if (reachabilityWarning) {
+          reachabilityWarning.style.display = data.reachable ? 'none' : 'block';
+        }
+
+        const actionDiv = document.getElementById('opcua-endpoints-action');
+        if (actionDiv) actionDiv.style.display = 'block';
+
+        const discoverBtn = document.getElementById('discover-endpoints-btn');
+        if (discoverBtn) {
+          discoverBtn.disabled = false;
+          discoverBtn.onclick = async () => {
+            discoverBtn.disabled = true;
+            await loadOpcUaEndpoints(data.id, data.reachable);
+          };
+        }
+      }
         else {
         window.dispatchEvent(new CustomEvent('brokerSaved', {
           detail: {
@@ -176,10 +191,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const content = document.getElementById('opcua-endpoints-content');
     const select = document.getElementById('opcua-endpoint-select');
     const countP = document.getElementById('opcua-endpoints-count');
+    const actionDiv = document.getElementById('opcua-endpoints-action');
     const reachabilityWarning = document.getElementById('opcua-reachability-warning');
 
     if (reachabilityWarning) {
       reachabilityWarning.style.display = isReachable ? 'none' : 'block';
+    }
+    if (actionDiv) {
+      actionDiv.style.display = 'none';
     }
 
     loading.style.display = 'block';

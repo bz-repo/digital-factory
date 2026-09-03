@@ -75,7 +75,12 @@
         ⚠️ <strong>TCP-Verbindung fehlgeschlagen:</strong> Die SPS / der Server unter der angegebenen Adresse ist aktuell per TCP nicht erreichbar.
     </div>
 
-    <div id="opcua-endpoints-loading" class="status-loading">
+    <div id="opcua-endpoints-action" style="margin-bottom: 20px; padding: 15px; background: rgba(13, 110, 253, 0.05); border-left: 3px solid #0d6efd; border-radius: 6px;">
+        <p style="margin-top: 0;"><strong>Schritt 2: Endpoints abfragen</strong><br>Haben Sie das obige Application-Zertifikat heruntergeladen und in CODESYS / der SPS als vertrauenswürdig importiert? Starten Sie erst danach die Ermittlung der Endpoints.</p>
+        <button type="button" id="discover-endpoints-btn" class="btn btn-info">Endpoints jetzt ermitteln</button>
+    </div>
+
+    <div id="opcua-endpoints-loading" class="status-loading" style="display: none;">
         ⏳ Endpoints werden ermittelt...
     </div>
     <div id="opcua-endpoints-error" class="text-danger" style="display: none;">

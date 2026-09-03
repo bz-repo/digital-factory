@@ -52,9 +52,10 @@ async def check_tcp_reachability(url: str, timeout: float = 2.0) -> bool:
 async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
     logger.info(f"Starte OPC UA Endpoint Discovery für URL: {url} (Timeout: {timeout}s)")
 
+    client = Client(url=url, timeout=timeout)
+
     try:
-        client = Client(url=url, timeout=timeout)
-        endpoints = await client.get_endpoints()
+        endpoints = await client.connect_and_get_server_endpoints()
 
         logger.info(
             f"OPC UA Endpoint Discovery erfolgreich: "
@@ -65,23 +66,6 @@ async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
 
         for idx, ep in enumerate(endpoints, start=1):
             raw_sec_mode = getattr(ep.SecurityMode, "name", str(ep.SecurityMode))
-
-            logger.info(
-                f"OPC UA ENDPOINT #{idx} GEFUNDEN | "
-                f"URL={ep.EndpointUrl} | "
-                f"SecurityPolicy={ep.SecurityPolicyUri} | "
-                f"SecurityMode={raw_sec_mode} | "
-                f"SecurityLevel={ep.SecurityLevel}"
-            )
-
-            if ep.UserIdentityTokens:
-                token_names = [
-                    getattr(token.TokenType, "name", str(token.TokenType))
-                    for token in ep.UserIdentityTokens
-                ]
-                logger.info(f"OPC UA AUTH TOKENS (#{idx}) | {', '.join(token_names)}")
-            else:
-                logger.info(f"OPC UA AUTH TOKENS (#{idx}) | keine")
 
             sec_mode = raw_sec_mode
             if sec_mode == "None_":
@@ -102,27 +86,18 @@ async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
 
             if not auth_modes:
                 logger.warning(
-                    f"OPC UA Endpoint {ep.EndpointUrl} bietet keine "
-                    "unterstützte User-Authentifizierung."
+                    f"OPC UA Endpoint {ep.EndpointUrl} bietet keine unterstützte User-Authentifizierung."
                 )
 
             if sec_policy != "None":
                 if not hasattr(ua_crypto, f"SecurityPolicy{sec_policy}"):
                     logger.warning(
                         f"OPC UA Endpoint {ep.EndpointUrl} übersprungen: "
-                        f"Security Policy '{sec_policy}' wird von asyncua.crypto nicht unterstützt."
+                        f"Security Policy '{sec_policy}' wird nicht unterstützt."
                     )
                     continue
 
             unique_auth_modes = list(set(auth_modes))
-
-            logger.info(
-                f"OPC UA ENDPOINT VERARBEITET | "
-                f"URL={ep.EndpointUrl} | "
-                f"Policy={sec_policy} | "
-                f"Mode={sec_mode} | "
-                f"Auth={unique_auth_modes}"
-            )
 
             result.append({
                 "endpoint_url": ep.EndpointUrl,
@@ -134,12 +109,6 @@ async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
             })
 
         result.sort(key=lambda x: x["security_level"], reverse=True)
-
-        logger.info(
-            f"OPC UA Endpoint Discovery abgeschlossen: "
-            f"{len(result)} verwendbare(r) Endpoint(s) nach Filterung."
-        )
-
         return result
 
     except asyncio.TimeoutError as e:
@@ -149,6 +118,12 @@ async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
     except Exception as e:
         logger.error(f"Endpoint Discovery Fehler bei URL '{url}': {e}", exc_info=True)
         raise RuntimeError(f"Konnte Endpoints von {url} nicht abfragen: {e}") from e
+
+    finally:
+        try:
+            await client.disconnect()
+        except Exception:
+            pass
 
 # --------------------------------------------------------------------------
 
@@ -305,6 +280,11 @@ async def get_secure_opcua_client(
             private_key=str(KEY_FILE),
             mode=mode_val
         )
+
+        target_host = urlparse(url).hostname
+        if target_host and client.server_url.hostname != target_host:
+            port = client.server_url.port or 4840
+            client.server_url = client.server_url._replace(netloc=f"{target_host}:{port}")
     
     if auth_mode == "user_password":
         if not user or not password:
