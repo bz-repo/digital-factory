@@ -348,9 +348,11 @@ async def get_opcua_nodes(connection_id: str):
     broker_url = conn_data.get("endpoint_url") or conn_data["broker_url"]
     
     original_url = conn_data.get("broker_url", "")
-    target_host = urlparse(original_url).hostname
-    if target_host and ("localhost" in broker_url or "127.0.0.1" in broker_url):
-        broker_url = broker_url.replace("localhost", target_host).replace("127.0.0.1", target_host)
+    original_host = urlparse(original_url).hostname
+    endpoint_host = urlparse(broker_url).hostname
+
+    if original_host and endpoint_host and endpoint_host != original_host:
+        broker_url = broker_url.replace(endpoint_host, original_host)
 
     protocol = conn_data["protocol"]
     auth_mode = conn_data.get("auth_mode", "anonymous")
