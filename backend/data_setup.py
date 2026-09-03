@@ -8,6 +8,7 @@ from asyncua import Client, ua
 import asyncua.crypto.security_policies as ua_crypto
 from cryptography import x509
 from cryptography.x509.oid import NameOID, ExtendedKeyUsageOID
+from cryptography.x509 import KeyUsage
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from dotenv import load_dotenv
@@ -218,9 +219,22 @@ def generate_self_signed_cert(cert_path: Path = CERT_FILE, key_path: Path = KEY_
             critical=False,
         )
         .add_extension(
+            x509.KeyUsage(
+                digital_signature=True,
+                content_commitment=False,
+                key_encipherment=True,
+                data_encipherment=True,
+                key_agreement=False,
+                key_cert_sign=False,
+                crl_sign=False,
+                encipher_only=False,
+                decipher_only=False,
+            ),
+            critical=True,
+        )
+        .add_extension(
             x509.ExtendedKeyUsage([
                 ExtendedKeyUsageOID.CLIENT_AUTH,
-                ExtendedKeyUsageOID.SERVER_AUTH
             ]),
             critical=False,
         )
