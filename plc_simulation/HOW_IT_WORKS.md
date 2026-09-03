@@ -5,6 +5,7 @@
 ## Software
 - CODESYS V3.5 SP21 Patch 5 -> for building the plc simulation
 - CODESYS Control Win v3 -> for live simulation on development pc
+- UaExpert -> for testing if variables can be accessed via OPC UA
 ## Process
 The PLC program runs a signal simulator (`FB_SignalSimulator`) to generate synthetic physical measurements and monitors them for alarm conditions in the main routine (`PLC_PRG`).
 
