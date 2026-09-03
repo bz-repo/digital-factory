@@ -6,7 +6,6 @@ from urllib.parse import urlparse
 
 from asyncua import Client, ua
 import asyncua.crypto.security_policies as ua_crypto
-from asyncua.crypto.security_policies import SecurityPolicyBasic256Sha256
 from cryptography import x509
 from cryptography.x509.oid import NameOID, ExtendedKeyUsageOID
 from cryptography.hazmat.primitives import hashes, serialization
@@ -257,7 +256,21 @@ async def get_secure_opcua_client(
 
     client = Client(url=url, timeout=timeout)
     client.application_uri = APP_URI
-    
+
+    target_parsed = urlparse(url)
+    target_host = target_parsed.hostname
+    target_port = target_parsed.port or 4840
+
+    if target_host and client.server_url.hostname != target_host:
+        logger.info(
+            f"OPC UA Zielhost wird normalisiert: "
+            f"{client.server_url.hostname}:{client.server_url.port or 4840} "
+            f"-> {target_host}:{target_port}"
+        )
+        client.server_url = client.server_url._replace(
+            netloc=f"{target_host}:{target_port}"
+        )
+
     if security_policy and security_policy != "None" and security_mode and security_mode != "None":
         policy_class_name = f"SecurityPolicy{security_policy}"
         if not hasattr(ua_crypto, policy_class_name):
@@ -274,17 +287,27 @@ async def get_secure_opcua_client(
                 f"Nicht unterstützter OPC UA Security Mode: {security_mode}"
             )
             
+        endpoints = await client.connect_and_get_server_endpoints()
+        
+        server_cert = None
+        for ep in endpoints:
+            sec_uri = ep.SecurityPolicyUri or ""
+            sec_policy = sec_uri.split("#")[-1] if "#" in sec_uri else "None"
+            raw_sec_mode = getattr(ep.SecurityMode, "name", str(ep.SecurityMode))
+            if raw_sec_mode == "None_":
+                raw_sec_mode = "None"
+
+            if (sec_policy == security_policy or sec_uri == security_policy_uri) and raw_sec_mode == security_mode:
+                server_cert = ep.ServerCertificate
+                break
+
         await client.set_security(
             policy_class,
             certificate=str(CERT_FILE),
             private_key=str(KEY_FILE),
+            server_certificate=server_cert,
             mode=mode_val
         )
-
-        target_host = urlparse(url).hostname
-        if target_host and client.server_url.hostname != target_host:
-            port = client.server_url.port or 4840
-            client.server_url = client.server_url._replace(netloc=f"{target_host}:{port}")
     
     if auth_mode == "user_password":
         if not user or not password:

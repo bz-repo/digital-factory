@@ -12,7 +12,6 @@ from fastapi.responses import FileResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from asyncua import Client
 import redis.asyncio as aioredis
 
 from config import get_logger, test_connection, async_engine
@@ -158,9 +157,6 @@ async def receive_broker_data(payload: BrokerPayload):
     temp_data["reachable"] = is_reachable
     
     user_certificate_available = False
-    if payload.protocol == "OPCUA" and payload.auth_mode == "certificate":
-        generate_user_cert(connection_id)
-        user_certificate_available = True
 
     await redis_client.setex(
         f"temp_broker:{connection_id}", 
@@ -187,9 +183,16 @@ async def get_opcua_endpoints(connection_id: str):
         raise HTTPException(status_code=404, detail="Verbindung nicht gefunden.")
     
     conn_data = json.loads(raw_data)
+
     if conn_data.get("protocol") != "OPCUA":
         raise HTTPException(status_code=400, detail="Keine OPC UA Verbindung.")
-        
+
+    if conn_data.get("reachable") is False:
+        raise HTTPException(
+            status_code=400,
+            detail="Der OPC-UA Server ist per TCP nicht erreichbar. Bitte IP-Adresse, Port und Netzwerkverbindung prüfen."
+        )
+    
     try:
         endpoints = await discover_opcua_endpoints(conn_data["broker_url"])
         await redis_client.setex(f"temp_endpoints:{connection_id}", 1800, json.dumps(endpoints))
@@ -221,7 +224,17 @@ async def save_opcua_security_selection(payload: OpcuaSecurityPayload):
     if not valid:
         raise HTTPException(status_code=400, detail="Sicherheitskonfiguration ungültig oder vom Server nicht unterstützt.")
         
-    conn_data["endpoint_url"] = payload.endpoint_url
+    orig_url = conn_data.get("broker_url", "")
+    orig_host = urlparse(orig_url).hostname
+    ep_parsed = urlparse(payload.endpoint_url)
+    ep_host = ep_parsed.hostname
+
+    if orig_host and ep_host and ep_host != orig_host:
+        port = ep_parsed.port or urlparse(orig_url).port or 4840
+        conn_data["endpoint_url"] = f"{ep_parsed.scheme}://{orig_host}:{port}{ep_parsed.path}"
+    else:
+        conn_data["endpoint_url"] = payload.endpoint_url
+
     conn_data["security_policy"] = payload.security_policy
     conn_data["security_policy_uri"] = payload.security_policy_uri
     conn_data["security_mode"] = payload.security_mode
@@ -346,13 +359,6 @@ async def get_opcua_nodes(connection_id: str):
 
     conn_data = json.loads(raw_data)
     broker_url = conn_data.get("endpoint_url") or conn_data["broker_url"]
-    
-    original_url = conn_data.get("broker_url", "")
-    original_host = urlparse(original_url).hostname
-    endpoint_host = urlparse(broker_url).hostname
-
-    if original_host and endpoint_host and endpoint_host != original_host:
-        broker_url = broker_url.replace(endpoint_host, original_host)
 
     protocol = conn_data["protocol"]
     auth_mode = conn_data.get("auth_mode", "anonymous")
