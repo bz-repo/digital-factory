@@ -28,10 +28,10 @@ CERTS_DIR = Path(os.getenv("OPCUA_CERTS_DIR", "/app/certs"))
 # Abrufen der Security Policies (unterstützte Endpunkte) vom OPC UA Server:
 async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
     logger.info(f"Starte OPC UA Endpoint Discovery für URL: {url} (Timeout: {timeout}s)")
-    client = Client(url=url, timeout=timeout)
 
     try:
-        endpoints = await client.get_endpoints()
+        async with Client(url=url, timeout=timeout) as client:
+            endpoints = await client.get_endpoints()
 
         logger.info(
             f"OPC UA Endpoint Discovery erfolgreich: "
@@ -349,3 +349,10 @@ async def browse_opcua_nodes_recursive(node, max_depth=3, current_depth=0):
         logger.warning(f"Fehler beim Browsen von Node {node}: {e}")
 
     return result
+
+def get_cert_bytes_der(cert_path: Path = CERT_FILE) -> bytes:
+    if not cert_path.exists():
+        raise FileNotFoundError(f"Zertifikat nicht gefunden unter: {cert_path}")
+    pem_data = cert_path.read_bytes()
+    cert = x509.load_pem_x509_certificate(pem_data)
+    return cert.public_bytes(serialization.Encoding.DER)

@@ -1,11 +1,13 @@
 import os
 import uuid
 import json
+import io
+import zipfile
 from urllib.parse import urlparse
 from typing import Optional
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, Request, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
@@ -17,7 +19,8 @@ from config import get_logger, test_connection, async_engine
 import db_service
 from data_setup import (
     browse_opcua_nodes_recursive, get_secure_opcua_client, discover_opcua_endpoints,
-    CERT_FILE, KEY_FILE, generate_user_cert, get_user_certificate_paths, generate_self_signed_cert
+    CERT_FILE, KEY_FILE, generate_user_cert, get_user_certificate_paths, generate_self_signed_cert,
+    get_cert_bytes_der
 )
 
 from dotenv import load_dotenv
@@ -229,17 +232,50 @@ async def save_opcua_security_selection(payload: OpcuaSecurityPayload):
     return {"status": "success", "message": "OPC UA Sicherheitskonfiguration gespeichert."}
 
 @app.get("/api/opcua/client-certificate/download")
-async def download_client_certificate():
+async def download_client_certificate(format: str = Query("der", enum=["der", "pem", "zip"])):
     if not CERT_FILE.exists():
         raise HTTPException(status_code=404, detail="Zertifikat wurde noch nicht generiert.")
-    return FileResponse(
-        path=CERT_FILE, 
-        filename="backend_cert.pem", 
-        media_type="application/x-pem-file"
-    )
+    
+    if format == "pem":
+        return FileResponse(
+            path=CERT_FILE, 
+            filename="backend_cert.pem", 
+            media_type="application/x-pem-file"
+        )
+
+    elif format == "der":
+        try:
+            der_bytes = get_cert_bytes_der(CERT_FILE)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Fehler bei DER-Konvertierung: {e}")
+        return Response(
+            content=der_bytes,
+            media_type="application/x-x509-ca-cert",
+            headers={"Content-Disposition": "attachment; filename=backend_cert.der"}
+        )
+
+    elif format == "zip":
+        try:
+            der_bytes = get_cert_bytes_der(CERT_FILE)
+            pem_bytes = CERT_FILE.read_bytes()
+
+            zip_buffer = io.BytesIO()
+            with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+                zip_file.writestr("backend_cert.der", der_bytes)
+                zip_file.writestr("backend_cert.pem", pem_bytes)
+
+            zip_buffer.seek(0)
+            return Response(
+                content=zip_buffer.getvalue(),
+                media_type="application/zip",
+                headers={"Content-Disposition": "attachment; filename=backend_cert.zip"}
+            )
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Fehler beim Erstellen des ZIP-Archivs: {e}")
+
 
 @app.get("/api/opcua/user-certificate/{connection_id}/download")
-async def download_user_certificate(connection_id: str):
+async def download_user_certificate(connection_id: str, format: str = Query("der", enum=["der", "pem", "zip"])):
     raw_data = await redis_client.get(f"temp_broker:{connection_id}")
     auth_mode = None
     
@@ -258,13 +294,42 @@ async def download_user_certificate(connection_id: str):
     if not cert_path.exists():
         raise HTTPException(status_code=404, detail="Das öffentliche User-Zertifikat wurde nicht gefunden.")
         
-    return FileResponse(
-        path=cert_path, 
-        filename=f"user_{connection_id}_cert.pem", 
-        media_type="application/x-pem-file"
-    )
+    if format == "pem":
+        return FileResponse(
+            path=cert_path, 
+            filename=f"user_{connection_id}_cert.pem", 
+            media_type="application/x-pem-file"
+        )
 
-from urllib.parse import urlparse
+    elif format == "der":
+        try:
+            der_bytes = get_cert_bytes_der(cert_path)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Fehler bei DER-Konvertierung: {e}")
+        return Response(
+            content=der_bytes,
+            media_type="application/x-x509-ca-cert",
+            headers={"Content-Disposition": f"attachment; filename=user_{connection_id}_cert.der"}
+        )
+
+    elif format == "zip":
+        try:
+            der_bytes = get_cert_bytes_der(cert_path)
+            pem_bytes = cert_path.read_bytes()
+
+            zip_buffer = io.BytesIO()
+            with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+                zip_file.writestr(f"user_{connection_id}_cert.der", der_bytes)
+                zip_file.writestr(f"user_{connection_id}_cert.pem", pem_bytes)
+
+            zip_buffer.seek(0)
+            return Response(
+                content=zip_buffer.getvalue(),
+                media_type="application/zip",
+                headers={"Content-Disposition": f"attachment; filename=user_{connection_id}_cert.zip"}
+            )
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Fehler beim Erstellen des ZIP-Archivs: {e}")
 
 @app.get("/api/opcua-nodes/{connection_id}")
 async def get_opcua_nodes(connection_id: str):
