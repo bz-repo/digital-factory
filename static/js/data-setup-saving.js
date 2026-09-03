@@ -112,7 +112,11 @@ document.addEventListener('DOMContentLoaded', () => {
         throw new Error(data.detail || `Server-Fehler: ${response.status}`);
       }
 
-      messageBox.textContent = `${data.message} (ID: ${data.id})`;
+      if (data.reachable === false) {
+        messageBox.innerHTML = `⚠️ <strong>Hinweis:</strong> ${data.message} (ID: ${data.id})<br><span style="color: #d9534f;">Zieladresse per TCP nicht erreichbar. Bitte IP/Port und Netzwerkverbindung prüfen.</span>`;
+      } else {
+        messageBox.textContent = `${data.message} (ID: ${data.id})`;
+      }
 
       urlInput.value = '';
       nameInput.value = '';
@@ -133,14 +137,15 @@ document.addEventListener('DOMContentLoaded', () => {
         window.dispatchEvent(new CustomEvent('opcuaSetupCreated', {
           detail: {
             connectionId: data.id,
-            name: data.name
+            name: data.name,
+            reachable: data.reachable
           }
         }));
 
         document.getElementById('broker-form').style.display = 'none';
         document.getElementById('opcua-security-config').style.display = 'block';
 
-        await loadOpcUaEndpoints(data.id);
+        await loadOpcUaEndpoints(data.id, data.reachable);
       } 
         else {
         window.dispatchEvent(new CustomEvent('brokerSaved', {
@@ -164,13 +169,18 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentConnectionId = null;
   let currentConnectionName = null;
 
-  async function loadOpcUaEndpoints(connectionId) {
+  async function loadOpcUaEndpoints(connectionId, isReachable = true) {
     currentConnectionId = connectionId;
     const loading = document.getElementById('opcua-endpoints-loading');
     const errorDiv = document.getElementById('opcua-endpoints-error');
     const content = document.getElementById('opcua-endpoints-content');
     const select = document.getElementById('opcua-endpoint-select');
     const countP = document.getElementById('opcua-endpoints-count');
+    const reachabilityWarning = document.getElementById('opcua-reachability-warning');
+
+    if (reachabilityWarning) {
+      reachabilityWarning.style.display = isReachable ? 'none' : 'block';
+    }
 
     loading.style.display = 'block';
     errorDiv.style.display = 'none';

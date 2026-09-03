@@ -47,15 +47,15 @@
                 🔐 <strong>Application-/Client-Zertifikat für OPC-UA SecureChannel:</strong><br>
                 Laden Sie das Backend-Zertifikat herunter, um es in Ihrer SPS (Siemens TIA Portal, Beckhoff TwinCAT, Kepware, CODESYS) als vertrauenswürdiges Client-Zertifikat zu importieren.
             </p>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
                 <a href="/api/opcua/client-certificate/download?format=der" class="btn btn-sm btn-primary">
-                    📥 DER (.der) <small style="opacity: 0.8;">(CODESYS / SPS)</small>
+                    📥 DER (.der) <small style="opacity: 0.85; margin-left: 4px;">(CODESYS / SPS)</small>
                 </a>
-                <a href="/api/opcua/client-certificate/download?format=pem" class="btn btn-sm btn-outline-secondary">
-                    📥 PEM (.pem) <small style="opacity: 0.8;">(Linux / Text)</small>
+                <a href="/api/opcua/client-certificate/download?format=pem" class="btn btn-sm btn-outline-primary">
+                    📥 PEM (.pem) <small style="opacity: 0.85; margin-left: 4px;">(Linux / Text)</small>
                 </a>
-                <a href="/api/opcua/client-certificate/download?format=zip" class="btn btn-sm btn-outline-secondary">
-                    📦 ZIP-Archiv <small style="opacity: 0.8;">(Beide Formate)</small>
+                <a href="/api/opcua/client-certificate/download?format=zip" class="btn btn-sm btn-outline-primary">
+                    📦 ZIP-Archiv <small style="opacity: 0.85; margin-left: 4px;">(Beide Formate)</small>
                 </a>
             </div>
         </div>
@@ -71,6 +71,10 @@
 <div id="opcua-security-config" class="card mt-4" style="display: none; padding: 20px; border: 1px solid #0d6efd; border-radius: 8px;">
     <h3 class="panel-title text-primary">OPC UA Kommunikationssicherheit</h3>
     
+    <div id="opcua-reachability-warning" class="alert alert-warning" style="display: none; margin-bottom: 15px; padding: 10px; background-color: #fff3cd; color: #664d03; border: 1px solid #ffe69c; border-radius: 6px;">
+        ⚠️ <strong>TCP-Verbindung fehlgeschlagen:</strong> Die SPS / der Server unter der angegebenen Adresse ist aktuell per TCP nicht erreichbar.
+    </div>
+
     <div id="opcua-endpoints-loading" class="status-loading">
         ⏳ Endpoints werden ermittelt...
     </div>

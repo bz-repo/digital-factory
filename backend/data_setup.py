@@ -2,6 +2,7 @@ import os
 import asyncio
 import datetime
 from pathlib import Path
+from urllib.parse import urlparse
 
 from asyncua import Client, ua
 import asyncua.crypto.security_policies as ua_crypto
@@ -25,13 +26,35 @@ CERTS_DIR = Path(os.getenv("OPCUA_CERTS_DIR", "/app/certs"))
 
 # --------------------------------------------------------------------------
 
+# Prüfen, ob OPC UA Adresse erreicht werden kann:
+async def check_tcp_reachability(url: str, timeout: float = 2.0) -> bool:
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname
+        port = parsed.port or 4840
+        if not host:
+            return False
+            
+        _, writer = await asyncio.wait_for(
+            asyncio.open_connection(host, port), timeout=timeout
+        )
+        writer.close()
+        await writer.wait_closed()
+        return True
+    except Exception as e:
+        logger.warning(f"TCP-Erreichbarkeitstest fehlgeschlagen für {url}: {e}")
+        return False
+
+
+# --------------------------------------------------------------------------
+
 # Abrufen der Security Policies (unterstützte Endpunkte) vom OPC UA Server:
 async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
     logger.info(f"Starte OPC UA Endpoint Discovery für URL: {url} (Timeout: {timeout}s)")
 
     try:
-        async with Client(url=url, timeout=timeout) as client:
-            endpoints = await client.get_endpoints()
+        client = Client(url=url, timeout=timeout)
+        endpoints = await client.get_endpoints()
 
         logger.info(
             f"OPC UA Endpoint Discovery erfolgreich: "
