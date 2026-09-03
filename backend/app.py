@@ -1,6 +1,7 @@
 import os
 import uuid
 import json
+from urllib.parse import urlparse
 from typing import Optional
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -263,6 +264,8 @@ async def download_user_certificate(connection_id: str):
         media_type="application/x-pem-file"
     )
 
+from urllib.parse import urlparse
+
 @app.get("/api/opcua-nodes/{connection_id}")
 async def get_opcua_nodes(connection_id: str):
     raw_data = await redis_client.get(f"temp_broker:{connection_id}")
@@ -272,6 +275,12 @@ async def get_opcua_nodes(connection_id: str):
 
     conn_data = json.loads(raw_data)
     broker_url = conn_data.get("endpoint_url") or conn_data["broker_url"]
+    
+    original_url = conn_data.get("broker_url", "")
+    target_host = urlparse(original_url).hostname
+    if target_host and ("localhost" in broker_url or "127.0.0.1" in broker_url):
+        broker_url = broker_url.replace("localhost", target_host).replace("127.0.0.1", target_host)
+
     protocol = conn_data["protocol"]
     auth_mode = conn_data.get("auth_mode", "anonymous")
     username = conn_data.get("auth_username") or conn_data.get("mqtt_username")
