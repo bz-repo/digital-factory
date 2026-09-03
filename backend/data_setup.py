@@ -27,18 +27,46 @@ CERTS_DIR = Path(os.getenv("OPCUA_CERTS_DIR", "/app/certs"))
 
 # Abrufen der Security Policies (unterstützte Endpunkte) vom OPC UA Server:
 async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
+    logger.info(f"Starte OPC UA Endpoint Discovery für URL: {url} (Timeout: {timeout}s)")
     client = Client(url=url, timeout=timeout)
+
     try:
         endpoints = await client.get_endpoints()
+
+        logger.info(
+            f"OPC UA Endpoint Discovery erfolgreich: "
+            f"{len(endpoints)} Endpoint(s) von {url} empfangen."
+        )
+
         result = []
-        for ep in endpoints:
-            sec_mode = ep.SecurityMode.name
+
+        for idx, ep in enumerate(endpoints, start=1):
+            raw_sec_mode = getattr(ep.SecurityMode, "name", str(ep.SecurityMode))
+
+            logger.info(
+                f"OPC UA ENDPOINT #{idx} GEFUNDEN | "
+                f"URL={ep.EndpointUrl} | "
+                f"SecurityPolicy={ep.SecurityPolicyUri} | "
+                f"SecurityMode={raw_sec_mode} | "
+                f"SecurityLevel={ep.SecurityLevel}"
+            )
+
+            if ep.UserIdentityTokens:
+                token_names = [
+                    getattr(token.TokenType, "name", str(token.TokenType))
+                    for token in ep.UserIdentityTokens
+                ]
+                logger.info(f"OPC UA AUTH TOKENS (#{idx}) | {', '.join(token_names)}")
+            else:
+                logger.info(f"OPC UA AUTH TOKENS (#{idx}) | keine")
+
+            sec_mode = raw_sec_mode
             if sec_mode == "None_":
                 sec_mode = "None"
-                
-            sec_uri = ep.SecurityPolicyUri
+
+            sec_uri = ep.SecurityPolicyUri or ""
             sec_policy = sec_uri.split("#")[-1] if "#" in sec_uri else "None"
-                
+
             auth_modes = []
             if ep.UserIdentityTokens:
                 for token in ep.UserIdentityTokens:
@@ -48,31 +76,56 @@ async def discover_opcua_endpoints(url: str, timeout: int = 5) -> list[dict]:
                         auth_modes.append("user_password")
                     elif token.TokenType == ua.UserTokenType.Certificate:
                         auth_modes.append("certificate")
-            
+
             if not auth_modes:
                 logger.warning(
                     f"OPC UA Endpoint {ep.EndpointUrl} bietet keine "
                     "unterstützte User-Authentifizierung."
                 )
-                
+
             if sec_policy != "None":
                 if not hasattr(ua_crypto, f"SecurityPolicy{sec_policy}"):
+                    logger.warning(
+                        f"OPC UA Endpoint {ep.EndpointUrl} übersprungen: "
+                        f"Security Policy '{sec_policy}' wird von asyncua.crypto nicht unterstützt."
+                    )
                     continue
-                    
+
+            unique_auth_modes = list(set(auth_modes))
+
+            logger.info(
+                f"OPC UA ENDPOINT VERARBEITET | "
+                f"URL={ep.EndpointUrl} | "
+                f"Policy={sec_policy} | "
+                f"Mode={sec_mode} | "
+                f"Auth={unique_auth_modes}"
+            )
+
             result.append({
                 "endpoint_url": ep.EndpointUrl,
                 "security_policy": sec_policy,
                 "security_policy_uri": sec_uri,
                 "security_mode": sec_mode,
                 "security_level": ep.SecurityLevel,
-                "auth_modes": list(set(auth_modes))
+                "auth_modes": unique_auth_modes
             })
-        
+
         result.sort(key=lambda x: x["security_level"], reverse=True)
+
+        logger.info(
+            f"OPC UA Endpoint Discovery abgeschlossen: "
+            f"{len(result)} verwendbare(r) Endpoint(s) nach Filterung."
+        )
+
         return result
+
+    except asyncio.TimeoutError as e:
+        logger.error(f"Endpoint Discovery Timeout bei Verbindung zu '{url}' (Timeout: {timeout}s)")
+        raise RuntimeError(f"Zeitüberschreitung beim Abfragen der Endpunkte von {url}") from e
+
     except Exception as e:
-        logger.error(f"Endpoint Discovery Error: {e}")
-        raise RuntimeError(f"Konnte Endpoints nicht abfragen: {e}") from e
+        logger.error(f"Endpoint Discovery Fehler bei URL '{url}': {e}", exc_info=True)
+        raise RuntimeError(f"Konnte Endpoints von {url} nicht abfragen: {e}") from e
 
 # --------------------------------------------------------------------------
 

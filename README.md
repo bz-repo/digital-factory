@@ -43,7 +43,11 @@ Pre-setup of asynchronous task management for future functions. LLM interface im
 │   ├── FB_SignalSimulator_DECL.st
 │   ├── FB_SignalSimulator_IMPL.st
 │   ├── PLC_PRG_DECL.st
-│   └── PLC_PRG_IMPL.st
+│   ├── PLC_PRG_IMPL.st
+│   ├── Codesys_FB.PNG
+│   ├── Codesys_PRG.PNG
+│   ├── UaExpert_test.PNG
+│   └── HOW_IT_WORKS.md
 ├── static/
 │   ├── css/
 │   │   └── dashboard.css
