@@ -20,7 +20,7 @@ import db_service
 from data_setup import (
     browse_opcua_nodes_recursive, get_secure_opcua_client, discover_opcua_endpoints,
     CERT_FILE, KEY_FILE, generate_user_cert, get_user_certificate_paths, generate_self_signed_cert,
-    get_cert_bytes_der
+    get_cert_bytes_der, check_tcp_reachability
 )
 
 from dotenv import load_dotenv
@@ -149,8 +149,13 @@ async def receive_broker_data(payload: BrokerPayload):
         f"Protokoll: '{payload.protocol}'"
     )
 
+    is_reachable = True
+    if payload.protocol == "OPCUA":
+        is_reachable = await check_tcp_reachability(payload.broker_url)
+
     temp_data = payload.model_dump()
     temp_data["connection_id"] = connection_id
+    temp_data["reachable"] = is_reachable
     
     user_certificate_available = False
     if payload.protocol == "OPCUA" and payload.auth_mode == "certificate":
@@ -170,6 +175,7 @@ async def receive_broker_data(payload: BrokerPayload):
         "url": payload.broker_url,
         "protocol": payload.protocol,
         "auth_mode": payload.auth_mode,
+        "reachable": is_reachable,
         "user_certificate_available": user_certificate_available,
         "message": "Konfiguration temporär erfasst (gültig für 30 Minuten)."
     }

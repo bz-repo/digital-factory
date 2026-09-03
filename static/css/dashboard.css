@@ -327,6 +327,18 @@ h5 { font-size: 1rem; }
     border-color: var(--primary);
 }
 
+.btn-outline-secondary {
+    background-color: transparent;
+    border: 1px solid var(--border-light);
+    color: var(--text-main);
+}
+
+.btn-outline-secondary:hover:not(:disabled) {
+    background-color: var(--bg-hover);
+    border-color: var(--text-muted);
+    color: var(--text-main);
+}
+
 .btn-info {
     background-color: var(--accent-blue);
     color: #ffffff;
