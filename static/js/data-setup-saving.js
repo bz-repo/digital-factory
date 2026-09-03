@@ -17,7 +17,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const opcuaUsernameInput = document.getElementById('opcua-username');
   const opcuaPasswordInput = document.getElementById('opcua-password');
   const opcuaUserCertDownloadArea = document.getElementById('opcua-user-cert-download-area');
-  const opcuaUserCertDownloadBtn = document.getElementById('opcua-user-cert-download-btn');
+  const opcuaUserCertDerBtn = document.getElementById('opcua-user-cert-download-der');
+  const opcuaUserCertPemBtn = document.getElementById('opcua-user-cert-download-pem');
+  const opcuaUserCertZipBtn = document.getElementById('opcua-user-cert-download-zip');
 
   if (opcuaAuthMode) {
     opcuaAuthMode.addEventListener('change', () => {
@@ -273,8 +275,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail);
 
-      if (authMode === 'certificate' && opcuaUserCertDownloadArea && opcuaUserCertDownloadBtn) {
-        opcuaUserCertDownloadBtn.href = `/api/opcua/user-certificate/${currentConnectionId}/download`;
+      if (authMode === 'certificate' && opcuaUserCertDownloadArea) {
+        if (opcuaUserCertDerBtn) opcuaUserCertDerBtn.href = `/api/opcua/user-certificate/${currentConnectionId}/download?format=der`;
+        if (opcuaUserCertPemBtn) opcuaUserCertPemBtn.href = `/api/opcua/user-certificate/${currentConnectionId}/download?format=pem`;
+        if (opcuaUserCertZipBtn) opcuaUserCertZipBtn.href = `/api/opcua/user-certificate/${currentConnectionId}/download?format=zip`;
+
         opcuaUserCertDownloadArea.style.display = 'block';
       }
 

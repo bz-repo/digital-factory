@@ -47,9 +47,17 @@
                 🔐 <strong>Application-/Client-Zertifikat für OPC-UA SecureChannel:</strong><br>
                 Laden Sie das Backend-Zertifikat herunter, um es in Ihrer SPS (Siemens TIA Portal, Beckhoff TwinCAT, Kepware, CODESYS) als vertrauenswürdiges Client-Zertifikat zu importieren.
             </p>
-            <a href="/api/opcua/client-certificate/download" download="backend_cert.pem" class="btn btn-sm btn-outline-secondary">
-                📥 Application-Zertifikat herunterladen (.pem)
-            </a>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <a href="/api/opcua/client-certificate/download?format=der" class="btn btn-sm btn-primary">
+                    📥 DER (.der) <small style="opacity: 0.8;">(CODESYS / SPS)</small>
+                </a>
+                <a href="/api/opcua/client-certificate/download?format=pem" class="btn btn-sm btn-outline-secondary">
+                    📥 PEM (.pem) <small style="opacity: 0.8;">(Linux / Text)</small>
+                </a>
+                <a href="/api/opcua/client-certificate/download?format=zip" class="btn btn-sm btn-outline-secondary">
+                    📦 ZIP-Archiv <small style="opacity: 0.8;">(Beide Formate)</small>
+                </a>
+            </div>
         </div>
     </div>
 
@@ -107,10 +115,21 @@
                 Das Backend erzeugt automatisch ein dediziertes OPC-UA User-Zertifikat.
             </p>
         </div>
-        <div id="opcua-user-cert-download-area" style="display: none; margin-top: 10px;">
-            <a id="opcua-user-cert-download-btn" href="#" class="btn btn-sm btn-success">
-                📥 Öffentliches User-Zertifikat herunterladen (.pem)
-            </a>
+        <div id="opcua-user-cert-download-area" style="display: none; margin-top: 12px; padding: 10px; background: rgba(25, 135, 84, 0.08); border-radius: 6px; border-left: 3px solid #198754;">
+            <p style="margin: 0 0 8px 0; font-size: 0.9em; font-weight: bold; color: #198754;">
+                🔑 Öffentliches User-Zertifikat herunterladen:
+            </p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <a id="opcua-user-cert-download-der" href="#" class="btn btn-sm btn-success">
+                    📥 DER (.der) <small style="opacity: 0.8;">(CODESYS / SPS)</small>
+                </a>
+                <a id="opcua-user-cert-download-pem" href="#" class="btn btn-sm btn-outline-success">
+                    📥 PEM (.pem) <small style="opacity: 0.8;">(Linux / Text)</small>
+                </a>
+                <a id="opcua-user-cert-download-zip" href="#" class="btn btn-sm btn-outline-success">
+                    📦 ZIP-Archiv <small style="opacity: 0.8;">(Beide Formate)</small>
+                </a>
+            </div>
         </div>
         
         <div class="form-actions mt-4">
