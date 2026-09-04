@@ -1,9 +1,10 @@
 import os
 import asyncio
 import datetime
+import socket
+import ipaddress
 from pathlib import Path
 from urllib.parse import urlparse
-
 from asyncua import Client, ua
 import asyncua.crypto.security_policies as ua_crypto
 from cryptography import x509
@@ -163,6 +164,24 @@ def generate_user_cert(connection_id: str) -> tuple[Path, Path]:
         .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
         .not_valid_after(datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=3650))
         .add_extension(
+            x509.BasicConstraints(ca=False, path_length=None),
+            critical=True,
+        )
+        .add_extension(
+            x509.KeyUsage(
+                digital_signature=True,
+                content_commitment=True,
+                key_encipherment=True,
+                data_encipherment=True,
+                key_agreement=False,
+                key_cert_sign=False,
+                crl_sign=False,
+                encipher_only=False,
+                decipher_only=False,
+            ),
+            critical=True,
+        )
+        .add_extension(
             x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH]),
             critical=False,
         )
@@ -204,6 +223,18 @@ def generate_self_signed_cert(cert_path: Path = CERT_FILE, key_path: Path = KEY_
         x509.NameAttribute(NameOID.COMMON_NAME, "PythonAsyncuaBackend"),
     ])
 
+    san_list = [
+        x509.UniformResourceIdentifier(application_uri),
+        x509.DNSName("localhost"),
+    ]
+    try:
+        hostname = socket.gethostname()
+        san_list.append(x509.DNSName(hostname))
+        local_ip = socket.gethostbyname(hostname)
+        san_list.append(x509.IPAddress(ipaddress.ip_address(local_ip)))
+    except Exception:
+        pass
+
     cert = (
         x509.CertificateBuilder()
         .subject_name(subject)
@@ -213,15 +244,17 @@ def generate_self_signed_cert(cert_path: Path = CERT_FILE, key_path: Path = KEY_
         .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
         .not_valid_after(datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=3650))
         .add_extension(
-            x509.SubjectAlternativeName([
-                x509.UniformResourceIdentifier(application_uri)
-            ]),
+            x509.BasicConstraints(ca=False, path_length=None),
+            critical=True,
+        )
+        .add_extension(
+            x509.SubjectAlternativeName(san_list),
             critical=False,
         )
         .add_extension(
             x509.KeyUsage(
                 digital_signature=True,
-                content_commitment=False,
+                content_commitment=True,
                 key_encipherment=True,
                 data_encipherment=True,
                 key_agreement=False,
@@ -248,9 +281,8 @@ def generate_self_signed_cert(cert_path: Path = CERT_FILE, key_path: Path = KEY_
             encryption_algorithm=serialization.NoEncryption(),
         )
     )
-
     cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-    logger.info(f"Zertifikate erfolgreich erstellt: {cert_path}, {key_path}")
+    logger.info(f"Anwendungszertifikat erfolgreich erstellt: {cert_path}")
 
 # --------------------------------------------------------------------------
 
