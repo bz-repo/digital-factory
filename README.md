@@ -5,7 +5,7 @@
 <br>
 
 <p align="center">
-  <img src="plc_simulation/dashboard_overview.PNG" alt="Dashboard Overview" width="900" style="border-radius: 8px; border: 1px solid #d0d7de;">
+  <img src="plc_simulation/dashboard_overview.PNG" alt="Dashboard Overview" width="700" style="border-radius: 8px; border: 1px solid #d0d7de;">
 </p>
 
 <br>
