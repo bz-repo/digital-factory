@@ -52,7 +52,6 @@ response = chat_llm.invoke("Hallo!")  # Gibt ein AIMessage-Objekt zurück (respo
 # Celery für Tasks (z.B. OCR) und Ollama Requests:
 from celery import Celery
 
-# Celery Setup (Broker & Backend in DB 0):
 celery_app = Celery(
     "app_tasks",
     broker=os.getenv("CELERY_BROKER_URL", "redis://redis:6379/1"),
