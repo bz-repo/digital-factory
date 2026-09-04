@@ -587,3 +587,72 @@ h5 { font-size: 1rem; }
         padding: 16px;
     }
 }
+
+/* ==========================================================================
+   13. ÜBERWACHTE MASCHINEN LISTE & LÖSCH-BUTTON
+   ========================================================================== */
+.active-machines-container {
+    margin-top: 16px;
+}
+
+.active-machines-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.active-machine-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.active-machine-item:hover {
+    border-color: var(--primary-border);
+    box-shadow: var(--shadow-md);
+}
+
+.active-machine-item .machine-name {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--text-main);
+}
+
+.btn-delete-machine {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background-color: transparent;
+    border: 1.5px solid #fca5a5;
+    color: #ef4444;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    line-height: 1;
+    transition: all var(--transition-fast);
+}
+
+.btn-delete-machine:hover {
+    background-color: #fef2f2;
+    border-color: #ef4444;
+    color: #dc2626;
+    transform: scale(1.08);
+}
+
+.btn-delete-machine:active {
+    transform: scale(0.95);
+    background-color: #fee2e2;
+}

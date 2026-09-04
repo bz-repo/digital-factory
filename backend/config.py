@@ -18,6 +18,8 @@ def get_logger(name: str = __name__) -> logging.Logger:
             logging.StreamHandler(sys.stdout)
         ]
     )
+    logging.getLogger("asyncua").setLevel(logging.WARNING)
+
     return logging.getLogger(name)
 
 logger = get_logger(__name__)
