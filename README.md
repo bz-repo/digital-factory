@@ -1,5 +1,14 @@
 # Digital Factory
-Building an open-source, on-premises predictive maintenance tool from scratch.
+
+**Building an open-source, on-premises predictive maintenance tool from scratch.**
+
+<br>
+
+<p align="center">
+  <img src="plc_simulation/dashboard_overview.PNG" alt="Dashboard Overview" width="900" style="border-radius: 8px; border: 1px solid #d0d7de;">
+</p>
+
+<br>
 
 ## ROI
 Live analysis of machine data to detect early machine failures.
@@ -9,7 +18,7 @@ Live analysis of machine data to detect early machine failures.
 ## Function
 1. Setup your OPC UA or MQTT broker adress.
 2. Monitor your OPC UA live data (MQTT will be implemented in the future)
-3. Extra section to analyse historical data
+3. Extra section to analyse historical data (will be implemented in the future)
 
 ## Deployment
 Single-file deployment via Docker on your private hardware or VPS.
@@ -47,6 +56,7 @@ Pre-setup of asynchronous task management for future functions. LLM interface im
 │   ├── Codesys_FB.PNG
 │   ├── Codesys_PRG.PNG
 │   ├── UaExpert_test.PNG
+│   ├── dashboard_overview.PNG
 │   └── HOW_IT_WORKS.md
 ├── static/
 │   ├── css/
@@ -54,6 +64,7 @@ Pre-setup of asynchronous task management for future functions. LLM interface im
 │   └── js/
 │   │   ├── data-setup-saving.js
 │   │   ├── data-setup-select.js
+│   │   ├── data-setup-list.js
 │   │   ├── main.js
 │   │   ├── ml-data.js
 │   │   └── ws_app_index.js

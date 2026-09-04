@@ -176,9 +176,16 @@
 </div>
 
 <h2 class="section-title">Überwachte Maschinen (aktiv)</h2>
+<div id="active-machines-container" class="active-machines-container">
+    <div class="loading-state" style="padding: 12px 0;">
+        <div class="spinner-border spinner-border-sm mb-2" role="status"></div>
+        <p class="small text-muted mb-0">Lade Maschinen...</p>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
     <script src="{{ url_for('static', path='js/data-setup-saving.js') }}"></script>
     <script src="{{ url_for('static', path='js/data-setup-select.js') }}"></script>
+    <script src="{{ url_for('static', path='js/data-setup-list.js') }}"></script>
 {% endblock %}

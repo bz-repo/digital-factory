@@ -76,11 +76,14 @@ class OPCUAManager:
         endpoint_url = conn_data.get("endpoint_url")
         connect_url = endpoint_url if endpoint_url else url
 
+        connection_lost = False
+
         while True:
-            logger.info(f"Verbinde sicher mit OPC UA Server '{conn_data['name']}' ({connect_url})...")
             client = None
-            
             try:
+                if not connection_lost:
+                    logger.info(f"Verbinde sicher mit OPC UA Server '{conn_data['name']}' ({connect_url})...")
+                
                 client = await get_secure_opcua_client(
                     url=connect_url, 
                     auth_mode=auth_mode,
@@ -92,6 +95,10 @@ class OPCUAManager:
                     security_mode=security_mode
                 )
                 
+                if connection_lost:
+                    logger.info(f"✅ Verbindung zu '{conn_data['name']}' wiederhergestellt!")
+                    connection_lost = False
+
                 handler = OPCUASubscriptionHandler(connection_id, self.redis)
                 subscription = await client.create_subscription(500, handler)
                 
@@ -118,7 +125,12 @@ class OPCUAManager:
                 break
                 
             except Exception as e:
-                logger.error(f"Verbindungsfehler bei '{conn_data['name']}': {e}. Reconnect in 10 Sek...")
+                if not connection_lost:
+                    logger.error(f"Verbindungsfehler bei '{conn_data['name']}': {e}. Reconnect wird alle 10 Sek. im Hintergrund versucht...")
+                    connection_lost = True
+                else:
+                    logger.debug(f"Reconnect-Versuch für '{conn_data['name']}' weiterhin fehlgeschlagen: {e}")
+
                 if client:
                     try:
                         await client.disconnect()

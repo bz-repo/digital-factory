@@ -193,6 +193,8 @@ document.addEventListener('DOMContentLoaded', () => {
       selectionMsg.style.color = 'green';
       selectionMsg.textContent = `✅ ${result.message} (${result.saved_count} Variablen gespeichert).`;
 
+      window.dispatchEvent(new CustomEvent('activeMachinesUpdated'));
+
     } catch (err) {
       console.error('Fehler beim Speichern der Variablenauswahl:', err);
       selectionMsg.style.color = 'red';
