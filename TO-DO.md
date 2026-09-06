@@ -36,7 +36,11 @@ For MQTT:
 ### Important
 API endpoint security check and open port control (even if it runs isolated / on-premises)!
 
----
+## Future implementation
+- View README
+- Compare with quality management and measurement technology -> Which functions are missing? -> For example: SPC
+
+## For Alembic implementation
 
 **Alembic: Zukünftige Schema-Migrationen ohne Datenverlust**
 
