@@ -4,10 +4,10 @@ import json
 import io
 import zipfile
 from urllib.parse import urlparse
-from typing import Optional
+from typing import Optional, Literal
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI, Request, HTTPException, Query, Response
+from fastapi import FastAPI, Request, HTTPException, Response
 from fastapi.responses import FileResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
@@ -251,7 +251,7 @@ async def save_opcua_security_selection(payload: OpcuaSecurityPayload):
     return {"status": "success", "message": "OPC UA Sicherheitskonfiguration gespeichert."}
 
 @app.get("/api/opcua/client-certificate/download")
-async def download_client_certificate(format: str = Query("der", enum=["der", "pem", "zip"])):
+async def download_client_certificate(format: Literal["der", "pem", "zip"] = "der"):
     if not CERT_FILE.exists():
         raise HTTPException(status_code=404, detail="Zertifikat wurde noch nicht generiert.")
     
@@ -294,7 +294,7 @@ async def download_client_certificate(format: str = Query("der", enum=["der", "p
 
 
 @app.get("/api/opcua/user-certificate/{connection_id}/download")
-async def download_user_certificate(connection_id: str, format: str = Query("der", enum=["der", "pem", "zip"])):
+async def download_user_certificate(connection_id: str, format: Literal["der", "pem", "zip"] = "der"):
     raw_data = await redis_client.get(f"temp_broker:{connection_id}")
     auth_mode = None
     
