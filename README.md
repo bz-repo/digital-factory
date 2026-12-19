@@ -1,6 +1,6 @@
 # Digital Factory
 
-**Building an open-source, on-premises predictive maintenance tool from scratch.**
+**Building an on-premises predictive maintenance tool from scratch.**
 
 <br>
 
